@@ -86,6 +86,9 @@ export const needsTest = (deviceId: string, { calibration } = useInput.getState(
   calibration[correctionKey(deviceId)] === undefined && (player.safe || calibration[correctionKey(deviceId, true)] !== undefined)
 );
 
+/** Whether the delay of this device has been measured, or its correction set by hand. */
+export const isTested = (deviceId: string, { calibration } = useInput.getState()): boolean => calibration[correctionKey(deviceId)] !== undefined;
+
 export const monitoringOf = (trackId: Id, { monitoring } = useInput.getState()): Monitoring => monitoring[trackId] ?? 'off';
 
 export const armedTracks = (): Track[] => useInput.getState().armed.flatMap((id) => findTrack(song(), id) ?? []);

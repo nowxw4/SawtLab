@@ -10,7 +10,6 @@ import type { Project } from '../src/model/types.ts';
 const { audio, player, transport, useTransportState } = await import('../src/ui/session.ts');
 const { aroundPlayhead, barsFrom, enterPractice, faster, loopOf, setPractice, startPractice, usePractice } = await import('../src/ui/practice/practice.ts');
 const { openPractice } = await import('../src/ui/practice/PracticeDialog.tsx');
-const { BottomBar } = await import('../src/ui/DockFrame.tsx');
 const { DialogHost } = await import('../src/ui/dialogs/ask.tsx');
 
 const sine = (hz: number, seconds: number) => sound(new Float32Array(seconds * SR).map((_, i) => 0.4 * Math.sin((2 * Math.PI * hz * i) / SR)));
@@ -175,9 +174,9 @@ describe('the panel', () => {
     expect(usePractice.getState()).toMatchObject({ step: 'idle', error: 'Stop recording first, then start again.' });
   });
 
-  it('opens from the bar at the bottom, with a name and a value for everything', async () => {
+  it('opens from the song menu, with a name and a value for everything', async () => {
     const d = show(DialogHost, {});
-    fire(show(BottomBar, {}).get('Practice'), 'onClick');
+    openPractice();
     await vi.waitFor(async () => { await settle(); expect(d.find('From bar')).toBeDefined(); });
     const slider = d.all('input[type=range]')[0]!;
     expect([attribute(slider, 'aria-valuetext'), attribute(slider, 'min'), attribute(slider, 'max')]).toEqual(['75 %', 25, 100]);

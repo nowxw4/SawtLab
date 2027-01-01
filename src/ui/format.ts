@@ -48,6 +48,13 @@ export const formatSize = (bytes: number): string => (
   bytes < 1e6 ? 'less than 1 MB' : bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`
 );
 
+/** For what is often small: "412 B", "3.4 KB", "12 MB". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1000) return `${bytes} B`;
+  const [n, unit] = bytes < 1e6 ? [bytes / 1e3, 'KB'] : bytes < 1e9 ? [bytes / 1e6, 'MB'] : [bytes / 1e9, 'GB'];
+  return `${n < 10 ? n.toFixed(1).replace('.0', '') : Math.round(n)} ${unit}`;
+}
+
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 /** The time of day for today, and otherwise the day. */

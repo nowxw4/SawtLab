@@ -18,7 +18,8 @@ async function get(path, integrity) {
   // Asked for as the folder, because some servers answer index.html with a redirect, which can't be kept.
   const response = await fetch(path === 'index.html' ? './' : path, { integrity, cache: 'no-cache' });
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return response;
+  // Some servers answer privacy.html from /privacy. A browser refuses to open a page from a copy that remembers a redirect.
+  return response.redirected ? new Response(response.body, { headers: response.headers }) : response;
 }
 
 self.addEventListener('install', (event) => {

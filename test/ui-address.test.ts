@@ -30,7 +30,7 @@ const { closeDialog } = await import('../src/ui/dialogs/ask.tsx');
 const { db, player } = await import('../src/ui/session.ts');
 const { closeSong, newSong, openSaved, useApp } = await import('../src/ui/song.ts');
 const { useStudio } = await import('../src/model/store.ts');
-const { openAddress, showBand, useBand, watchAddress } = await import('../src/ui/home/address.ts');
+const { openAddress, showBand, showProject, useBand, watchAddress } = await import('../src/ui/home/address.ts');
 
 const disk = new Map<string, Project>();
 let expired = 0;
@@ -48,7 +48,7 @@ beforeEach(() => {
   tab = new Tab();
   full = false;
   settings.online = true;
-  useBand.setState({ id: null });
+  useBand.setState({ id: null, song: null });
   disk.clear();
   for (const id of ['a', 'b']) disk.set(id, { ...newProject(id), id });
   useApp.setState({ screen: 'start', notice: '', save: 'saved' });
@@ -167,12 +167,32 @@ it('a band\'s page has an address, and a song opened from it leads back to it', 
   expect(band()).toEqual([null, null, '']);
 });
 
+it('a song\'s page has an address too, also when it was open in the studio', async () => {
+  const page = () => [useBand.getState().song, ...now()];
+  showProject('a');
+  expect(page()).toEqual(['a', null, '#project/a', '']);
+  await openSaved('a');
+  expect(page()).toEqual(['a', 'a', '#song/a', '#project/a', '']);
+  await closeSong(); await quiet();
+  expect(page()).toEqual(['a', null, '#project/a', '']);
+  tab.back(); await quiet();
+  expect(page()).toEqual([null, null, '']);
+  // From the studio's menu, which closes the song first.
+  await openSaved('b');
+  await closeSong(); showProject('b'); await quiet();
+  expect(page()).toEqual(['b', null, '#project/b', '']);
+  tab.entries = [{ hash: '#project/a', state: null }]; tab.at = 0;
+  useBand.setState({ id: null, song: null });
+  await openAddress();
+  expect(page()).toEqual(['a', null, '#project/a', '']);
+});
+
 it('a reload shows the band again, also below a song', async () => {
   tab.entries = [{ hash: `#band/${one}`, state: null }];
   await openAddress();
   expect(band()).toEqual([one, null, `#band/${one}`, '']);
   await openSaved('a');
-  useBand.setState({ id: null });
+  useBand.setState({ id: null, song: null });
   await openAddress();
   await closeSong(); await quiet();
   expect(band()).toEqual([one, null, `#band/${one}`, '']);

@@ -80,7 +80,7 @@ export const useView = create<ViewState>(() => ({
   size: initialSize,
   pps: 40, scrollX: 0, scrollY: 0, width: 1000, height: 400, rowScale: 1, folded: new Set(), snap: 'auto', snapOn: true, tool: 'select',
   automation: false, armedAutomation: new Set(), automationLane: {}, follow: true, dockTab: initialSize === 'phone' ? 'track' : 'clip', dockOpen: false,
-  dockHeight: Math.round(Math.max(200, Math.min(300, screenHeight * 0.36))), positionAs: 'bars',
+  dockHeight: Math.round(Math.max(200, Math.min(330, screenHeight * 0.38))), positionAs: 'bars',
   side: matches(SIDE), clipFull: false, panelFull: false,
   velocityLane: initialSize !== 'phone', typingNotes: false, stretchWithTempo: false, nudge: savedNudge(), sampler: null, heldDock: null, choosing: false,
 }));

@@ -1,0 +1,5 @@
+.delay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; width: 100%; min-height: 36px; padding: 6px 12px; background: var(--raised); border: 0; border-radius: 9px; text-align: left; }
+.delay:hover { background: #30363c; }
+.delay-state { color: #ffb020; font-size: 12px; }
+.delay.tested .delay-state { color: var(--dim); }
+html[data-size='phone'] .delay { min-height: 48px; }

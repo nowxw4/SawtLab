@@ -5,6 +5,7 @@ import type { OnlineSong } from '../../online/songs.ts';
 import type { SongAbout } from '../../storage/about.ts';
 import type { DeletedInfo, ProjectInfo } from '../../storage/db.ts';
 import { formatTime, formatWhen, plural } from '../format.ts';
+import type { CloudProject } from '../../cloud/client.ts';
 import type { Link } from '../online/keep.ts';
 import { db } from '../session.ts';
 
@@ -19,6 +20,8 @@ export interface Entry {
   savedAt: number;
   about?: SongAbout;
   online?: OnlineSong;
+  /** The project it is online, with the people who work on it. */
+  cloud?: CloudProject;
   /** What a search looks in. */
   words: string;
 }
@@ -28,27 +31,31 @@ export type Sort = 'changed' | 'name' | 'newest';
 /** Without capitals and accents, so nobody has to type them. */
 const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function entriesOf(songs: readonly ProjectInfo[], online: readonly OnlineSong[], links: readonly Pick<Link, 'id' | 'song'>[]): Entry[] {
+export function entriesOf(songs: readonly ProjectInfo[], online: readonly OnlineSong[], links: readonly Pick<Link, 'id' | 'song'>[], cloud: { projects: readonly CloudProject[]; links: Record<Id, string> } = { projects: [], links: {} }): Entry[] {
   const byId = new Map(online.map((s) => [s.id, s]));
   const linked = new Map(links.map((l) => [l.id, byId.get(l.song)]));
+  const projects = new Map(cloud.projects.filter((p) => p.role !== 'invited').map((p) => [p.id, p]));
   const here = songs.map((s): Entry => {
+    const project = projects.get(cloud.links[s.id] ?? '');
+    if (project) projects.delete(project.id);
     const shared = linked.get(s.id);
     if (shared) byId.delete(shared.id);
     const { id, savedAt, about, createdAt = savedAt } = s;
     const name = shared?.name ?? s.name;
     return {
-      key: id, id, name, savedAt, createdAt, about, online: shared,
+      key: id, id, name, savedAt, createdAt, about, online: shared, ...(project && { cloud: project }),
       at: shared ? Math.max(shared.at, savedAt) : about?.cameAt ?? savedAt,
-      words: plain([name, shared?.owner, ...about?.people ?? []].join('\n')),
+      words: plain([name, shared?.owner, ...(project ? [project.owner, ...project.people].map((p) => p.name) : []), ...about?.people ?? []].join('\n')),
     };
   });
   const elsewhere = [...byId.values()].map((s): Entry => ({ key: `online ${s.id}`, id: null, name: s.name, at: s.at, createdAt: s.at, savedAt: s.at, online: s, words: plain(`${s.name}\n${s.owner}`) }));
-  return [...here, ...elsewhere];
+  const away = [...projects.values()].map((p): Entry => ({ key: `cloud ${p.id}`, id: null, name: p.name, at: Number(p.at), createdAt: Number(p.at), savedAt: Number(p.at), cloud: p, words: plain([p.name, p.owner.name, ...p.people.map((x) => x.name)].join('\n')) }));
+  return [...here, ...elsewhere, ...away];
 }
 
 const IN: Record<View, (e: Entry) => boolean> = {
   all: () => true, bandlab: (e) => !!e.about?.isImport, shared: (e) => !!e.online && e.online.role !== 'owner',
-  together: (e) => !!e.online && e.online.role !== 'listener', deleted: () => false,
+  together: (e) => (!!e.online && e.online.role !== 'listener') || !!e.cloud?.people.length, deleted: () => false,
 };
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const ORDER: Record<Sort, (a: Entry, b: Entry) => number> = {
@@ -61,11 +68,12 @@ export function arrange(entries: readonly Entry[], view: View, sort: Sort, searc
 
 const peopleText = ([first, ...others]: readonly string[]): string => (others.length ? `${first} + ${plural(others.length, 'other')}` : first ?? '');
 /** The line under the name, without what isn't known. `way`: it is only on its way online. */
-export function lineOf({ at, about, online }: Entry, way = ''): string {
+const cloudText = ({ role, owner, people }: CloudProject): string => (people.length ? `${role === 'owner' ? 'You' : owner.name} + ${plural(people.length, 'other')}` : '');
+export function lineOf({ id, at, about, online, cloud }: Entry, way = ''): string {
   const tempo = about && [`${Math.round(about.bpm * 100) / 100} BPM`, about.key].filter(Boolean).join(', ');
   return [
-    online ? online.owner : peopleText(about?.people ?? []), at > 0 && formatWhen(at), !!about?.length && formatTime(about.length, 0), tempo,
-    way || (online && (online.role === 'listener' ? 'Online, listen only' : 'Online')),
+    online ? online.owner : (cloud && cloudText(cloud)) || peopleText(about?.people ?? []), at > 0 && formatWhen(at), !!about?.length && formatTime(about.length, 0), tempo,
+    way || (cloud && !id && 'Online, not on this device yet') || (online && (online.role === 'listener' ? 'Online, listen only' : 'Online')),
   ].filter(Boolean).join(' · ');
 }
 

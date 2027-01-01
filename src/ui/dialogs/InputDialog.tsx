@@ -16,6 +16,7 @@ import { player } from '../session.ts';
 import { messageOf } from '../toast.ts';
 import { holdMicrophone } from '../wake.ts';
 import { closeDialog, showDialog } from './ask.tsx';
+import { DelayButton } from './DelayDialog.tsx';
 import { LatencyTest } from './LatencyTest.tsx';
 
 const MONITORING: readonly { value: Monitoring; label: string }[] = [
@@ -162,6 +163,7 @@ export function InputColumn({ trackId }: { trackId: string }) {
       <InputFields trackId={trackId} devices={devices} check={check}>
         {(!armed || listening) && <Switch label="Check the level" checked={listening} onChange={setListening} />}
       </InputFields>
+      <DelayButton trackId={trackId} />
       {error && <p className="form-error" role="alert">{error}</p>}
     </section>
   );

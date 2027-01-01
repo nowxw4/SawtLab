@@ -25,6 +25,7 @@ const shapes = {
   lock: <>{line('M5.500 7V5a2.500 2.500 0 0 1 5 0v2')}{solid('M4.200 7h7.600a.7.7 0 0 1 .7.7v5.100a.7.7 0 0 1-.7.7H4.200a.7.7 0 0 1-.7-.7V7.700a.7.7 0 0 1 .7-.7Z')}</>,
   mic: line('M8 2a2 2 0 0 1 2 2v3.500a2 2 0 0 1-4 0V4a2 2 0 0 1 2-2ZM3.800 7.500a4.200 4.200 0 0 0 8.400 0M8 11.700V14M5.800 14h4.400'),
   keys: line('M2.500 3.500h11v9h-11v-9ZM6.200 8.500v4M9.800 8.500v4M5.200 3.500v5h2v-5M8.800 3.500v5h2v-5'),
+  guitar: <>{line('M9.700 6.300 13.800 2.200M12.400 1.800l1.800 1.800M9.700 6.300c-1.300-1.300-2.900-.700-3.300.500-.300 1-1.200 1.100-2.200 1.400-1.900.600-2.300 3-.900 4.500s3.900 1.100 4.500-.900c.300-1 .400-1.900 1.400-2.200 1.200-.400 1.800-2 .500-3.300Z')}{dot(6.300, 9.700, 1)}</>,
   note: line('M6 12V3.500l7.500-1.500v8.500M6 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM13.500 10.500a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'),
   keyboard: line('M1.500 4h13v8h-13V4ZM4 6.500h.5M7.750 6.500h.5M11.500 6.500h.5M5 9.500h6'),
   drums: line('M2.500 6c0-1.400 2.500-2.300 5.500-2.300s5.500.9 5.500 2.300S11 8.300 8 8.300 2.500 7.400 2.500 6ZM2.500 6v5c0 1.400 2.500 2.300 5.500 2.300s5.500-.9 5.500-2.300V6M9.500 5.500 14 1.800'),
@@ -75,19 +76,6 @@ export function Icon({ name, size = 16, ...rest }: { name: IconName; size?: numb
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}
     >
       {shapes[name]}
-    </svg>
-  );
-}
-
-const PETAL = 'M-2.6-2.5C-7.9-10.6-15.8-20.2-18-29C-18.5-39.6-10.1-44 0-44S18.5-39.6 18-29C15.8-20.2 7.9-10.6 2.6-2.5C1.7-1.1-1.7-1.1-2.6-2.5Z';
-
-/** The mark: a flower of five guitar picks, one of them cream. While `busy`, the cream goes from petal to petal. */
-export function Mark({ size = 20, busy = false }: { size?: number; busy?: boolean }) {
-  return (
-    <svg className={busy ? 'mark busy' : 'mark'} width={size} height={size} viewBox="11 11 106 106" aria-hidden="true">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <path key={i} d={PETAL} transform={`translate(64.78 63.62) rotate(${72 * i - 24}) translate(0 -6.5)`} style={busy ? { animationDelay: `${0.3 * i}s` } : undefined} />
-      ))}
     </svg>
   );
 }

@@ -6,7 +6,7 @@ import type { SongAbout } from '../../storage/about.ts';
 import { mixOf } from '../exporting.ts';
 import { db, toastError } from '../session.ts';
 
-export interface Heard { id: Id; name: string; savedAt: number; about?: SongAbout }
+export interface Heard { id: Id; name: string; savedAt: number; about?: SongAbout; /** Where its sound is, when the song itself isn't here. */ mix?(): Promise<Blob> }
 interface Listening {
   song: Heard | null;
   /** How far its mix is, 0..1, while it is being made. */
@@ -53,6 +53,7 @@ async function finished(project: Project): Promise<{ file: Blob; volume: number 
 async function fileOf(song: Heard, mine: AbortController): Promise<{ file: Blob; volume: number }> {
   const old = mixes.find((m) => m.id === song.id && m.savedAt === song.savedAt);
   if (old) return { file: old.file, volume: 1 };
+  if (song.mix) return { file: await song.mix(), volume: 1 };
   const project = await db.load(song.id);
   const ready = await finished(project);
   if (ready) return ready;

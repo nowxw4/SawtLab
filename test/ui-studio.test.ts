@@ -263,7 +263,7 @@ describe('mastering', () => {
     const learned = { name: 'Universal', intensity: 0.7, ceiling: 1, table: [1] };
     const before = { ...newMastering('learned', 0.7), learned };
     studio().open({ ...studio().project, mastering: before });
-    expect(panel()).toMatch(/<select[^>]*><option[^>]*>BandLab: Universal/);
+    expect(panel()).toMatch(/aria-label="Style"[^>]*><button[^>]*aria-pressed="true"[^>]*>BandLab: Universal/);
     ui.mastering.choosePreset('off');
     expect(mastering()).toEqual({ ...before, bypass: true });
     ui.mastering.choosePreset('loud');
@@ -345,7 +345,7 @@ describe('a big song', () => {
     expect(names).toContain('c10.21');
     expect(each).toBeLessThan(16);
 
-    // Every row ends in a dark gap that no clip reaches, and the grid stops at the last one.
+    // Every row ends in a black line that no clip reaches, and the grid goes on below the last one.
     const two = { ...p, tracks: p.tracks.slice(0, 2) };
     const rows = ui.layout.layoutRows(two, 1, false);
     const rects: { color: string; y: number; w: number; h: number }[] = [];
@@ -357,10 +357,10 @@ describe('a big song', () => {
       set: (_, key, value) => { if (key === 'fillStyle') color = value; return true; },
     });
     ui.paint.paintTimeline({ ...scene, ctx: noting, project: two, rows, scrollX: 0, scrollY: 0 });
-    const gaps = rects.filter((r) => r.color === '#0d0b0a').map((r) => [r.y, r.y + r.h]);
-    expect(gaps).toEqual(rows.map((r) => [r.y + r.height - ui.layout.GAP, r.y + r.height]));
+    const gaps = rects.filter((r) => r.color === ui.paint.GRID.gap).map((r) => [r.y, r.y + r.h]);
+    expect(gaps).toEqual(rows.map((r) => [r.y + r.height - 1, r.y + r.height]));
     expect(new Set(clips.map((bottom) => gaps.filter(([y]) => y! >= bottom).length))).toEqual(new Set([2, 1]));
-    expect(Math.max(...rects.filter((r) => r.w === 1).map((r) => r.y + r.h))).toBe(ui.layout.rowsHeight(rows));
+    expect(Math.max(...rects.filter((r) => r.w === 1).map((r) => r.y + r.h))).toBe(scene.height);
 
     // Ninety thousand repeats in one clip are a smear anyway.
     const t = newTrack('instrument', 'Loop');

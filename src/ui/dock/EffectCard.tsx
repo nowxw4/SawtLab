@@ -1,6 +1,6 @@
 /** One effect in the chain: its header, its picture if it has one, and its settings. */
 import { useMemo, useState } from 'react';
-import type { PointerEvent } from 'react';
+import type { CSSProperties, PointerEvent } from 'react';
 import type { Effect, ParamValue, Project, Track } from '../../model/types.ts';
 import { lane } from '../../model/types.ts';
 import { changesPitch, isFrozen, isOn, isRecorded, layers, moveEffect, removeEffect, setAutomation, updateEffect } from '../../model/ops.ts';
@@ -10,13 +10,14 @@ import { IconButton, openMenu, Tooltip } from '../controls.tsx';
 import { Icon } from '../icons.tsx';
 import { toast, transport, useView } from '../session.ts';
 import { duplicateEffect, effectName, idleParams, putPoint } from './chain.ts';
+import { CATEGORY_COLOR } from './EffectLibrary.tsx';
 import { EqDisplay, LevelDisplay, shownParams } from './EffectDisplay.tsx';
 import { type Automation, Params, useLaneValues } from './Params.tsx';
 import { changeChain, edit, endGesture, isClipKey } from './shared.tsx';
 
 /** `track` may be a bus dressed as one (see chain.ts); a bus has no automation. */
 export function EffectCard({ track, bus, effect, index, onGrab }: {
-  track: Track; bus?: boolean; effect: Effect; index: number; onGrab(e: PointerEvent<HTMLButtonElement>): void;
+  track: Track; bus?: boolean; effect: Effect; index: number; onGrab(e: PointerEvent<HTMLElement>): void;
 }) {
   const def = effectById(effect.type);
   const name = effectName(effect.type);
@@ -71,8 +72,9 @@ export function EffectCard({ track, bus, effect, index, onGrab }: {
   const idle = def ? idleParams(def, params) : null;
   const shown = def ? shownParams(def, selected).filter((p) => !idle!.has(p.key)) : [];
   return (
-    <section className={`dock-fx${effect.bypass ? ' bypassed' : ''}${def ? '' : ' unknown'}`} aria-label={`${index + 1}. ${name}${effect.bypass ? ', off' : ''}`} data-effect={effect.id}>
-      <header>
+    <section className={`dock-fx${effect.bypass ? ' bypassed' : ''}${def ? '' : ' unknown'}`} aria-label={`${index + 1}. ${name}${effect.bypass ? ', off' : ''}`} data-effect={effect.id} style={{ '--kind': def && CATEGORY_COLOR[def.category] } as CSSProperties}>
+      {/* The whole head is a handle. The grip is there to show it, and for the keyboard. */}
+      <header onPointerDown={(e) => { if (!(e.target as Element).closest('button, [role="img"]')) onGrab(e); }}>
         <button
           type="button" className="dock-grip" title="Drag to reorder" aria-label={`Move ${name}. Left and right arrow keys change its place.`} onPointerDown={onGrab}
           onKeyDown={(e) => {
@@ -85,7 +87,7 @@ export function EffectCard({ track, bus, effect, index, onGrab }: {
           <Icon name="grip" size={14} />
         </button>
         <IconButton
-          small icon="power" label={effect.bypass ? `Turn ${name} on` : `Turn ${name} off`} on={!effect.bypass}
+          small className="dock-fx-power" icon="power" label={effect.bypass ? `Turn ${name} on` : `Turn ${name} off`} on={!effect.bypass}
           onClick={() => change(effect.bypass ? 'Turn effect on' : 'Turn effect off', (p) => updateEffect(p, track.id, effect.id, { bypass: !effect.bypass }))}
         />
         <h3 title={def?.about}>{name}</h3>

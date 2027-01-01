@@ -7,7 +7,6 @@ import { changeTempo, createMarker, edit, endGesture, redo, run, song, toggleLoo
 import { Button, Fader, IconButton, Menu, type MenuItem, openMenu, Meter, NumberField, Select, Switch, Tooltip } from './controls.tsx';
 import { askText, showDialog } from './dialogs/ask.tsx';
 import { ExportDialog } from './dialogs/ExportDialog.tsx';
-import { MasterFilesDialog } from './dialogs/MasterFilesDialog.tsx';
 import { openReport } from './dialogs/ImportDialogs.tsx';
 import { changeKey } from './dialogs/KeyDialog.tsx';
 import { ShortcutsDialog } from './dialogs/ShortcutsDialog.tsx';
@@ -18,7 +17,8 @@ import { TunerButton } from './dock/Tuner.tsx';
 import { chooseFiles } from './files.ts';
 import { formatBars, formatClock, formatDb, formatTime } from './format.ts';
 import { SNAP_DIVISIONS, tapTempo } from './grid.ts';
-import { Icon, Mark } from './icons.tsx';
+import { Icon } from './icons.tsx';
+import { LiveMark, Mark, Wordmark } from './Logo.tsx';
 import { showKeys } from './keys.ts';
 import { heardMix, MixIndicator } from './live-mix.tsx';
 import { afterRelease, useLongPress } from './long-press.ts';
@@ -27,18 +27,26 @@ import { toggleMapping, toggleTyping, useMapping } from './midi-input.ts';
 import type { ProjectInfo } from '../storage/db.ts';
 import { TIME_SIGNATURES, withCurrent } from './music.ts';
 import { hasNewText, toggleNotes, useNotes } from './notes.ts';
-import { MasteringSwitch } from './Mastering.tsx';
-import { openNewTrack } from './NewTrack.tsx';
+import { MasteringSwitch, toggleMasteringSide, useMasteringSide } from './Mastering.tsx';
+import { toggleLooper } from './looper/state.ts';
+import { AddTrackButton } from './NewTrack.tsx';
 import { AccountButton, ChatButton, Faces, hiddenItems, ShareButton, useLine } from './online/Account.tsx';
 import { beatsLeft, toggleRecording } from './recording.ts';
 import { isLearning, useRestFailed, useRestProgress } from './rest-watch.ts';
 import { db, onFrame, player, transport, useTransportState, useView, wantsSafeSound } from './session.ts';
 import { switchSafeSound } from './safe-sound.ts';
 import { playOrStop, toStart } from './shortcuts.ts';
+import { showProject, showPage } from './home/address.ts';
+import { cameFrom } from './home/came.ts';
 import { closeSong, duplicateSong, keepVersion, newSong, openSaved, saveBundle, saveNow, useApp } from './song.ts';
-import { toggleSounds } from './sounds/state.ts';
+import { toggleSounds, useSounds } from './sounds/state.ts';
 import { zoomTo } from './view.ts';
 import './topbar.css';
+
+/** Close the song, which saves it, and go on in the Library. */
+const leave = (then: () => void): void => run(closeSong().then(() => { if (useApp.getState().screen === 'start') then(); }));
+/** To a screen of its own, which has a way back to this song. */
+const leaveFor = (page: 'voice' | 'mastering'): void => { const { id, name } = song(); leave(() => { cameFrom.setState({ song: { id, name } }); showPage(page); }); };
 
 export const renameSong = (): void => askText({
   title: 'Rename song', label: 'Name', value: song().name, action: 'Rename', done: (name) => edit('Rename song', (p) => ({ ...p, name })),
@@ -78,6 +86,7 @@ function songMenu(openFiles: (files: File[]) => void, exporting: boolean): MenuI
     { label: 'Rename', icon: 'pencil', run: renameSong },
     { label: 'Save version', shortcut: showKeys('Ctrl+Shift+S'), run: nameVersion },
     { label: 'Version history', icon: 'history', run: () => showDialog(<VersionsDialog />) },
+    { label: 'Project page', icon: 'info', run: () => { const { id } = song(); leave(() => showProject(id)); } },
     { label: 'Duplicate', icon: 'copy', run: () => run(duplicateSong()) },
     { label: 'Lyrics and notes', icon: 'file', shortcut: 'Shift+N', ...(hasNewText(song(), useNotes.getState().seen) && { swatch: 'var(--lamp)' }), run: toggleNotes },
     // Elsewhere it has a button in the bar at the bottom.
@@ -89,9 +98,10 @@ function songMenu(openFiles: (files: File[]) => void, exporting: boolean): MenuI
     ...(exporting ? [{ label: 'Export', icon: 'send' as const, run: openExport }] : []),
     { label: 'Export project file', icon: 'file', run: () => run(saveBundle()) },
     ...(phone ? ['line' as const, ...others, 'line' as const] : []),
-    { label: 'Master files…', icon: 'effects', run: () => showDialog(<MasterFilesDialog />) },
+    { label: 'Mastering', icon: 'effects', run: () => leaveFor('mastering') },
+    ...(!phone ? [{ label: 'Looper', icon: 'loop' as const, run: toggleLooper }] : []),
     { label: 'Practice', icon: 'metronome', run: () => run(import('./practice/PracticeDialog.tsx').then((p) => p.openPractice())) },
-    { label: 'Voice training', icon: 'mic', run: () => run(import('./voice/VoiceDialog.tsx').then((v) => v.openVoice())) },
+    { label: 'Voice training', icon: 'mic', run: () => leaveFor('voice') },
     { label: 'MIDI controls', icon: 'effects', ...(useMapping.getState().on && { checked: true }), run: toggleMapping },
     {
       label: 'Safe sound', icon: 'speaker', about: 'Fewer gaps and crackles, but playing live answers later', ...(wantsSafeSound() && { checked: true }),
@@ -384,9 +394,34 @@ function Learning() {
 const openExport = () => showDialog(<ExportDialog />);
 
 /** The logo leads to the Library. */
-const LibraryButton = ({ slow }: { slow: boolean }) => (
-  <Tooltip text="Library"><button type="button" className="ctl-icon bar-home" aria-label="Library" onClick={() => run(closeSong())}><Mark size={24} busy={slow} /></button></Tooltip>
-);
+function LibraryButton({ slow }: { slow: boolean }) {
+  const playing = useTransportState((s) => s.playing);
+  const recording = useTransportState((s) => s.recording && !s.finishing);
+  return (
+    <Tooltip text="Library">
+      <button type="button" className="ctl-icon bar-home" aria-label="Library" onClick={() => run(closeSong())}>
+        <span className="bar-brand">{slow ? <Mark size={26} busy /> : <LiveMark size={26} playing={playing} recording={recording} />}<Wordmark height={24} /></span>
+      </button>
+    </Tooltip>
+  );
+}
+
+/** The panels beside the song, one at a time. */
+function SideButtons() {
+  const notes = useNotes((s) => s.open);
+  const seen = useNotes((s) => s.seen);
+  const news = useStudio((s) => hasNewText(s.project, seen));
+  const sounds = useSounds((s) => s.open);
+  const side = useMasteringSide((s) => s.open);
+  const mastered = useStudio((s) => !!s.project.mastering && !s.project.mastering.bypass);
+  return (
+    <div className="bar-sides" role="group" aria-label="Panels beside the song">
+      <Tooltip text="Lyrics and notes" shortcut="Shift+N"><button type="button" className={`ctl-button${news ? ' bar-dot' : ''}`} aria-label={`Lyrics and notes${news ? '. The import brought some' : ''}`} aria-pressed={notes} onClick={toggleNotes}><Icon name="file" /><span>Lyrics</span></button></Tooltip>
+      <Tooltip text="Loops and single sounds" shortcut="L"><button type="button" className="ctl-button" aria-label="Sounds" aria-pressed={sounds} onClick={toggleSounds}><Icon name="note" /><span>Sounds</span></button></Tooltip>
+      <Tooltip text={mastered ? 'Mastering is on' : 'Mastering is off'}><button type="button" className={`ctl-button${mastered ? ' mastered' : ''}`} aria-label="Mastering" aria-pressed={side} onClick={toggleMasteringSide}><Icon name="effects" /><span>Mastering</span></button></Tooltip>
+    </div>
+  );
+}
 
 export function TopBar({ openFiles }: { openFiles(files: File[]): void }) {
   const size = useView((v) => v.size);
@@ -432,10 +467,10 @@ export function TopBar({ openFiles }: { openFiles(files: File[]): void }) {
         <Tempo wide={size === 'wide'} />
         {size === 'wide' && <KeyField />}
         <div className="bar-group"><Transport /><Position /></div>
-        {size === 'wide' && <MasteringSwitch />}
         <div className="bar-master" role="group" aria-label="Master"><Icon name="speaker" /><MasterVolume /></div>
         <TunerButton />
         <MappingButton />
+        <SideButtons />
       </div>
     </header>
   );
@@ -451,7 +486,7 @@ export function TimelineTools() {
   const { automation, tool } = useView(useShallow((v) => ({ automation: v.automation, tool: v.tool })));
   return (
     <div className="tools">
-      <Tooltip text="Add track" shortcut="Shift+T"><Button icon="plus" className="tools-add" aria-haspopup="dialog" onClick={openNewTrack}>Add track</Button></Tooltip>
+      <AddTrackButton />
       <IconButton icon="automation" on={automation} label="Automation" shortcut="A" onClick={() => useView.setState({ automation: !automation })} />
       <IconButton icon="stretch" on={tool === 'stretch'} label="Stretch clips by their edges" onClick={() => useView.setState({ tool: tool === 'stretch' ? 'select' : 'stretch' })} />
     </div>

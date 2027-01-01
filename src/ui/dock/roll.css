@@ -9,7 +9,7 @@
 .dock-slot { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .dock-slot button { height: 22px; min-width: 26px; padding: 0 6px; background: var(--raised); border: 0; font-weight: 600; }
 .dock-slot button + button { min-width: 20px; padding: 0 5px; border-left: 1px solid var(--line); color: var(--dim); }
-.dock-slot button:hover { background: #40382f; color: var(--text); }
+.dock-slot button:hover { background: #30363c; color: var(--text); }
 .dock-slot button:focus-visible { outline-offset: -2px; }
 .dock-slot.empty { border-style: dashed; }
 .dock-slot.empty button { background: none; color: var(--dim); font-weight: 400; }
@@ -38,16 +38,16 @@
 .dock-grid-row { display: flex; height: 24px; }
 .dock-grid-pad { position: sticky; left: 0; z-index: 2; flex: none; display: flex; align-items: center; width: var(--pads); padding: 1px 2px 1px 8px; background: var(--panel); }
 .dock-grid-pad > button { flex: 1; min-width: 0; height: 100%; padding: 0 8px; background: var(--raised); border: 0; border-radius: 4px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dock-grid-pad > button:hover { background: #3a332d; }
+.dock-grid-pad > button:hover { background: #2a2f34; }
 .dock-grid-pad small { color: var(--dim); font-size: 11px; }
 .dock-grid-pad button.dock-lit small { color: var(--ink); }
 /* A finger scrolls up and down here and draws along a row. On the names and the counts it scrolls every way. */
 .dock-grid-cells { position: relative; flex: 1; display: flex; padding: 1px 0; touch-action: pan-y; }
-.dock-step { position: relative; flex: none; display: flex; align-items: flex-end; background: #2b2622; border-left: 1px solid var(--panel); cursor: pointer; }
-.dock-step.odd { background: #231f1b; }
-.dock-step.beat { border-left-color: #574e46; }
+.dock-step { position: relative; flex: none; display: flex; align-items: flex-end; background: #202427; border-left: 1px solid var(--panel); cursor: pointer; }
+.dock-step.odd { background: #191c1e; }
+.dock-step.beat { border-left-color: #3d444b; }
 .dock-step.first { border-left-color: var(--dim); }
-.dock-step:hover { background: #40382f; }
+.dock-step:hover { background: #30363c; }
 .dock-step:focus-visible { z-index: 1; outline-offset: -2px; }
 .dock-step i { flex: 1; margin: 0 1px; background: var(--pad-color); border-radius: 2px; pointer-events: none; }
 .dock-grid-cells b { position: absolute; bottom: 1px; width: 4px; background: var(--text); border-radius: 1px; pointer-events: none; }

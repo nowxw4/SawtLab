@@ -2,7 +2,8 @@
  * Projects on this computer, in the browser's IndexedDB.
  *
  *   info      small facts about each project and version, enough to show a list
- *   projects  the projects themselves; versions are stored the same way under their own id
+ *   projects  the projects themselves, and versions that are stored whole, under their own id
+ *   patches   all other versions, each as what changed since the one before it
  *   assets    audio files, shared by every project and version that mentions them
  *   takes     recordings that aren't part of a saved song yet: where they belong
  *   pieces    their sound, a few seconds each, under `<take>/<number>`
@@ -13,7 +14,9 @@
 import type { Asset, Id, InstrumentRef, Project, SamplerPad } from '../model/types.ts';
 import { isAsImported } from '../model/ops.ts';
 import { aboutOf, type SongAbout } from './about.ts';
-import { usedAssets } from './validate.ts';
+import { whatChanged } from './changed.ts';
+import { type Delta, deltaOf, isSame, withDelta } from './delta.ts';
+import { usedAssets, validateProject } from './validate.ts';
 
 export interface ProjectInfo {
   id: Id;
@@ -32,7 +35,43 @@ export interface ProjectInfo {
 export interface VersionInfo extends ProjectInfo {
   /** What the version was kept for, e.g. "Before mixing". */
   label: string;
+  /** Who kept it, if they were signed in. */
+  by?: string;
 }
+
+/** A version as the project page shows it. */
+export interface Revision extends VersionInfo {
+  /** Against the one before it. */
+  changes: string[];
+  /** Bytes it takes: what it says about the song, and sounds that no version before it had. */
+  song: number;
+  sound: number;
+}
+export interface SongHistory {
+  /** The newest first. */
+  revisions: Revision[];
+  /** What the song as it is now has that the newest version hasn't. Null when there is none to compare it with. */
+  unsaved: string[] | null;
+  /** Bytes of the sounds of the song and all its versions. Each is stored once. */
+  sound: number;
+}
+/** A version that is stored as its difference from another one. */
+interface Patch { base: Id; delta: Delta }
+/** A song with its versions as they are stored, for its way to another browser. Only JSON. */
+export interface StoredSong {
+  info: { name: string; savedAt: number; createdAt?: number };
+  project: Project;
+  /** The oldest first. Each is whole, or what changed since an earlier one. */
+  versions: { id: Id; name: string; savedAt: number; label: string; by?: string; assets: Id[]; whole?: Project; patch?: Patch }[];
+  /** All sounds that the song and its versions mention. */
+  assets: Id[];
+}
+/** Changes with everything that `StoredSong` says about a song. */
+const markOf = (info: Info, versions: Info[]): string => JSON.stringify([info.savedAt, info.name, info.about?.cover?.length, info.about?.cover?.slice(-40), ...versions.map((v) => [v.id, v.label])]);
+
+/** After so many one is stored whole, so that opening one never has to go through a long row of them. */
+const MOST_PATCHES = 20;
+const sizeOf = (value: unknown): number => new Blob([JSON.stringify(value)]).size;
 
 export interface DeletedInfo extends ProjectInfo {
   deletedAt: number;
@@ -46,6 +85,7 @@ interface Info extends ProjectInfo {
   /** The project this is a version of; null for a project itself. */
   of: Id | null;
   label: string;
+  by?: string;
   assets: Id[];
 }
 
@@ -145,16 +185,16 @@ export interface TakeCopy {
   drop(): void;
 }
 
-type StoreName = 'info' | 'projects' | 'assets' | 'takes' | 'pieces' | 'kits' | 'originals' | 'sounds';
+type StoreName = 'info' | 'projects' | 'patches' | 'assets' | 'takes' | 'pieces' | 'kits' | 'originals' | 'sounds';
 type Stores = (name: StoreName) => IDBObjectStore;
-const SONGS: StoreName[] = ['info', 'projects', 'assets', 'originals'];
+const SONGS: StoreName[] = ['info', 'projects', 'patches', 'assets', 'originals'];
 const TAKES: StoreName[] = ['takes', 'pieces'];
 const KITS: StoreName[] = ['kits'];
 const SOUNDS: StoreName[] = ['sounds'];
 /** For what the Library shows of old songs. Every tab fills that in for itself, so the others needn't hear of it. */
 const ABOUT: StoreName[] = ['info', 'projects'];
 /** What each version of the storage added. */
-const ADDED: StoreName[][] = [['info', 'projects', 'assets'], TAKES, KITS, ['originals'], SOUNDS];
+const ADDED: StoreName[][] = [['info', 'projects', 'assets'], TAKES, KITS, ['originals'], SOUNDS, ['patches']];
 const DAY = 86_400_000;
 
 /** BandLab's ids of songs deleted for good, and of their versions, so that a library that comes over again leaves them out. */
@@ -251,6 +291,8 @@ export class ProjectDb {
 
   /** Who is signed in. Filled in by src/ui/online. */
   person = (): string | undefined => undefined;
+  /** The name of whoever is signed in, for the versions they keep. */
+  author = (): string | undefined => undefined;
 
   constructor(name = 'openlab-studio') {
     this.name = name;
@@ -332,10 +374,31 @@ export class ProjectDb {
   }
 
   async load(id: Id): Promise<Project> {
-    const [info, project] = await this.transact('readonly', (s) => Promise.all([result(s('info').get(id)), result(s('projects').get(id))])) as [Info?, Project?];
+    const [info, project] = await this.transact('readonly', (s) => Promise.all([result(s('info').get(id)), this.read(s, id)])) as [Info?, Project?];
     if (!project) throw gone();
     if (info?.savedAt !== undefined) versions.set(project, info.savedAt);
     return project;
+  }
+
+  /** A song, or a version of one in whatever way it is stored. */
+  private async read(s: Stores, id: Id): Promise<Project | undefined> {
+    const whole = await result(s('projects').get(id)) as Project | undefined;
+    if (whole) return whole;
+    const patch = await result(s('patches').get(id)) as Patch | undefined;
+    const base = patch && await this.read(s, patch.base);
+    return base && withDelta(base, patch.delta) as Project;
+  }
+
+  /** Store a version as what changed since `base`, if that is smaller and gives back exactly the same. */
+  private async putVersion(s: Stores, id: Id, project: Project, base: Id | undefined): Promise<void> {
+    s('projects').delete(id);
+    s('patches').delete(id);
+    let row = 0;
+    for (let at = base; at && row < MOST_PATCHES; row++) at = (await result(s('patches').get(at)) as Patch | undefined)?.base;
+    const from = base && row < MOST_PATCHES ? await this.read(s, base) : undefined;
+    const delta = from && deltaOf(from, project);
+    if (delta && isSame(withDelta(from, delta), project) && sizeOf(delta) < sizeOf(project)) s('patches').put({ base: base!, delta } satisfies Patch, id);
+    else s('projects').put(project, id);
   }
 
   /** The audio file of an asset. */
@@ -389,8 +452,16 @@ export class ProjectDb {
       // Of a song from before that was noted, when it was saved last is the oldest that is known here.
       Object.assign(info, { createdAt: old ? old.createdAt ?? old.savedAt : savedAt, about: aboutOf(project, made && true), ...(old?.copy && { copy: true }), whose: (old ?? made ?? { whose: this.person() }).whose } satisfies Partial<Info>);
     }
+    if (of === null) s('projects').put(project, id);
+    else {
+      const by = this.author();
+      if (by) info.by = by;
+      const others = (await this.infos(s)).filter((i) => i.of === of && i.id !== id);
+      await this.putVersion(s, id, project, others.reduce<Info | undefined>((last, i) => (last && last.savedAt > i.savedAt ? last : i), undefined)?.id);
+      // In the same millisecond the list wouldn't know which came first.
+      info.savedAt = Math.max(savedAt, ...others.filter((i) => i.savedAt < savedAt + 1000).map((i) => i.savedAt + 1));
+    }
     s('info').put(info, id);
-    s('projects').put(project, id);
     return info.savedAt;
   }
 
@@ -451,7 +522,7 @@ export class ProjectDb {
   /** Copy a project. Its versions stay with the original. */
   duplicate(id: Id): Promise<Project> {
     return this.transact('readwrite', async (s) => {
-      const project = await result(s('projects').get(id)) as Project | undefined;
+      const project = await this.read(s, id);
       if (!project) throw gone();
       const taken = new Set((await this.infos(s)).filter((i) => i.of === null).map((i) => i.name));
       const first = `${project.name.replace(/ copy( \d+)?$/, '')} copy`;
@@ -532,6 +603,7 @@ export class ProjectDb {
         if (!songs.has(i.of ?? i.id)) continue;
         s('info').delete(i.id);
         s('projects').delete(i.id);
+        s('patches').delete(i.id);
       }
       // Or the space would never come back.
       if (songs.size) for (const o of await result(s('originals').getAll()) as Original[]) if (o.project && songs.has(o.project)) s('originals').delete(o.revisionId);
@@ -577,15 +649,14 @@ export class ProjectDb {
       const existing = await result(s('info').get(version)) as Info | undefined;
       if (existing && existing.of !== id) throw new Replaced();
       if (existing) return { id: version, name: existing.name, savedAt: existing.savedAt, label: existing.label };
-      await this.write(s, project, id, label, version);
-      return { id: version, name: project.name, savedAt: Date.now(), label };
+      return { id: version, name: project.name, savedAt: await this.write(s, project, id, label, version), label };
     });
   }
 
   /** A join may have reached the online store just before this tab closed. Install everything here in one step. */
   async installJoined(project: Project, version: string, files: Map<string, string>): Promise<void> {
     await this.transact('readwrite', async (s) => {
-      const old = await result(s('projects').get(version)) as Project | undefined;
+      const old = await this.read(s, version);
       const here = await result(s('projects').get(project.id)) as Project | undefined;
       if (!old || !here) throw gone();
       if (JSON.stringify(here) === JSON.stringify(project)) return;
@@ -602,13 +673,119 @@ export class ProjectDb {
   /** Versions of a project, the newest first. */
   async versions(id: Id): Promise<VersionInfo[]> {
     const all = await this.transact('readonly', (s) => this.infos(s));
-    return all.filter((i) => i.of === id).sort((a, b) => b.savedAt - a.savedAt).map(({ id: v, name, savedAt, label }) => ({ id: v, name, savedAt, label }));
+    return all.filter((i) => i.of === id).sort((a, b) => b.savedAt - a.savedAt).map(({ id: v, name, savedAt, label, by }) => ({ id: v, name, savedAt, label, ...(by && { by }) }));
+  }
+
+  /** What each version changed, and what it takes. */
+  history(id: Id): Promise<SongHistory> {
+    return this.transact('readonly', async (s) => {
+      const infos = (await this.infos(s)).filter((i) => i.of === id).sort((a, b) => a.savedAt - b.savedAt);
+      const now = await this.read(s, id);
+      if (!now) throw gone();
+      const heard = new Set<Id>();
+      const added = async (assets: Id[]) => {
+        const fresh = assets.filter((a) => !heard.has(a));
+        for (const a of fresh) heard.add(a);
+        const files = await Promise.all(fresh.map((a) => result(s('assets').get(a)))) as (Blob | undefined)[];
+        return files.reduce((sum, f) => sum + (f?.size ?? 0), 0);
+      };
+      const revisions: Revision[] = [];
+      let last: Project | undefined;
+      for (const i of infos) {
+        const [project, patch] = [await this.read(s, i.id), await result(s('patches').get(i.id)) as Patch | undefined];
+        // A damaged one keeps its place, and the others stay readable.
+        revisions.push({ id: i.id, name: i.name, savedAt: i.savedAt, label: i.label, ...(i.by && { by: i.by }), changes: last && project ? whatChanged(last, project) : [], song: sizeOf(patch?.delta ?? project ?? null), sound: await added(i.assets) });
+        last = project ?? last;
+      }
+      const rest = await added(Object.keys(now.assets));
+      return { revisions: revisions.reverse(), unsaved: last ? whatChanged(last, now) : null, sound: revisions.reduce((sum, r) => sum + r.sound, rest) };
+    });
+  }
+
+  /** Each song that isn't deleted, with something that changes whenever the song or its versions do. */
+  async marks(): Promise<Map<Id, { name: string; mark: string; savedAt: number; count: number }>> {
+    const all = (await this.transact('readonly', (s) => this.infos(s))).sort((a, b) => a.savedAt - b.savedAt);
+    return new Map(all.filter((i) => i.of === null && !i.deletedAt).map((i) => {
+      const versions = all.filter((v) => v.of === i.id);
+      return [i.id, { name: i.name, mark: markOf(i, versions), savedAt: i.savedAt, count: versions.length }];
+    }));
+  }
+
+  exportSong(id: Id): Promise<{ song: StoredSong; mark: string }> {
+    return this.transact('readonly', async (s) => {
+      const all = (await this.infos(s)).sort((a, b) => a.savedAt - b.savedAt);
+      const [info, project] = [all.find((i) => i.id === id), await this.read(s, id)];
+      if (!info || !project) throw gone();
+      const versions: StoredSong['versions'] = [];
+      const mine = all.filter((i) => i.of === id);
+      for (const { id: version, name, savedAt, label, by, assets } of mine) {
+        const patch = await result(s('patches').get(version)) as Patch | undefined;
+        // JSON leaves out what is undefined, and then a change could mean something else.
+        const fits = patch && isSame(patch, JSON.parse(JSON.stringify(patch)));
+        const whole = fits ? undefined : await this.read(s, version);
+        if (fits || whole) versions.push({ id: version, name, savedAt, label, ...(by && { by }), assets, ...(fits ? { patch } : { whole }) });
+      }
+      const assets = [...new Set([...Object.keys(project.assets), ...mine.flatMap((v) => v.assets)])];
+      return { song: { info: { name: info.name, savedAt: info.savedAt, createdAt: info.createdAt }, project, versions, assets }, mark: markOf(info, mine) };
+    });
+  }
+
+  /** Store a song that came from elsewhere, with its versions, in place of the one with its id. Returns its mark. */
+  async importSong(song: StoredSong, files: ReadonlyMap<Id, Blob>): Promise<string> {
+    this.askToStay();
+    const project = validateProject(song.project);
+    const { id } = project;
+    const ids = new Set(song.versions.map((v) => v.id));
+    return this.transact('readwrite', async (s) => {
+      const all = await this.infos(s);
+      for (const { id: version } of all.filter((i) => i.of === id)) for (const store of ['info', 'projects', 'patches'] as const) s(store).delete(version);
+      // Never over another song's: ids are made by whoever sent this.
+      if (all.some((i) => i.of !== id && i.id !== id && ids.has(i.id)) || ids.has(id)) throw new Error('This song has revisions of another song here, so nothing was changed.');
+      for (const [asset, file] of files) s('assets').put(file, asset);
+      const before = all.find((i) => i.id === id);
+      const info: Info = { id, name: project.name, savedAt: song.info.savedAt, createdAt: song.info.createdAt ?? song.info.savedAt, of: null, label: '', assets: Object.keys(project.assets), about: aboutOf(project), ...(before?.copy && { copy: true as const }), ...(before?.whose !== undefined && { whose: before.whose }) };
+      s('info').put(info, id);
+      s('projects').put(project, id);
+      const versions = song.versions.map(({ id: version, name, savedAt, label, by, assets }): Info => ({ id: version, name, savedAt, label, ...(by && { by }), assets, of: id }));
+      song.versions.forEach(({ patch, whole }, i) => {
+        const { id: version } = versions[i]!;
+        s('info').put(versions[i]!, version);
+        if (whole) s('projects').put(whole, version);
+        else if (patch && ids.has(patch.base)) s('patches').put(patch, version);
+        else throw new Error('A revision of this song is incomplete online, so the song here stays as it was.');
+      });
+      return markOf(info, [...versions].sort((a, b) => a.savedAt - b.savedAt));
+    });
+  }
+
+  async renameVersion(versionId: Id, label: string): Promise<void> {
+    await this.transact('readwrite', async (s) => {
+      const info = await result(s('info').get(versionId)) as Info | undefined;
+      if (!info?.of) throw new Error('This version is no longer stored in this browser.');
+      s('info').put({ ...info, label }, versionId);
+    });
+  }
+
+  /** Delete one version for good. Those stored as a change of it get what it was stored as a change of. Its sounds go with the next `collect`. */
+  async deleteVersion(versionId: Id): Promise<void> {
+    await this.transact('readwrite', async (s) => {
+      const info = await result(s('info').get(versionId)) as Info | undefined;
+      if (!info?.of) throw new Error('This version is no longer stored in this browser.');
+      const mine = await result(s('patches').get(versionId)) as Patch | undefined;
+      for (const i of (await this.infos(s)).filter((x) => x.of === info.of)) {
+        if ((await result(s('patches').get(i.id)) as Patch | undefined)?.base !== versionId) continue;
+        const project = await this.read(s, i.id);
+        if (!project) throw new Error('The version after this one can\'t be read, so nothing was deleted.');
+        await this.putVersion(s, i.id, project, mine?.base);
+      }
+      for (const store of ['info', 'projects', 'patches'] as const) s(store).delete(versionId);
+    });
   }
 
   /** Go back to a version. What was there is kept as a version of its own, so this can be undone. */
   restore(versionId: Id): Promise<Project> {
     return this.transact('readwrite', async (s) => {
-      const [info, project] = await Promise.all([result(s('info').get(versionId)), result(s('projects').get(versionId))]) as [Info?, Project?];
+      const [info, project] = await Promise.all([result(s('info').get(versionId)), this.read(s, versionId)]) as [Info?, Project?];
       if (!info?.of || !project) throw new Error('This version is no longer stored in this browser.');
       const current = await result(s('projects').get(info.of)) as Project | undefined;
       if (current) await this.write(s, current, info.of, `Before going back to "${info.label}"`, newId());

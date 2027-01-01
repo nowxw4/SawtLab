@@ -84,6 +84,7 @@ export class Player {
   private releasedAt = -Infinity;
   private returning: ReturnType<typeof setTimeout> | undefined;
   private readonly spectra = new Set<{ ownerId: Id; effectId: Id; active: { read(): SpectrumReading | null; stop(): void } | null }>();
+  private readonly voices = new Set<{ trackId: Id; fftSize: number; active: ReturnType<Graph['watchVoice']> | null }>();
 
   constructor(audio: AudioStore, options: PlayerOptions = {}) {
     this.audio = audio;
@@ -153,6 +154,7 @@ export class Player {
       this.graph.onMixHeard = () => this.onHeardMix?.(this.heardMix);
       if (this.heardMix) this.onHeardMix?.(true);
       for (const s of this.spectra) s.active ??= this.graph.watchSpectrum(s.ownerId, s.effectId);
+      for (const v of this.voices) v.active ??= this.graph.watchVoice(v.trackId, v.fftSize);
     });
     if (this.graph) {
       const { latency } = this.graph;
@@ -497,12 +499,24 @@ export class Player {
     };
   }
 
+  /** Listen to a track before its tuning and effects, until `stop()` is called. Reading gives the sample rate. */
+  watchVoice(trackId: Id, fftSize: number): { read(into: Float32Array<ArrayBuffer>): number | null; stop(): void } {
+    const entry = { trackId, fftSize, active: this.graph?.watchVoice(trackId, fftSize) ?? null };
+    this.voices.add(entry);
+    return {
+      read: (into) => entry.active?.read(into) ?? null,
+      stop: () => { this.voices.delete(entry); entry.active?.stop(); entry.active = null; },
+    };
+  }
+
   async dispose(): Promise<void> {
     this.stop();
     clearTimeout(this.returning);
     this.preview(null);
     for (const s of this.spectra) { s.active?.stop(); s.active = null; }
     this.spectra.clear();
+    for (const v of this.voices) v.active = null;
+    this.voices.clear();
     this.graph?.dispose();
     await this.ctx.close();
   }

@@ -6,6 +6,7 @@ import { lane } from '../../model/types.ts';
 import { currentTrack, endGesture, setPan, setVolume, toggleMute, toggleSolo } from '../actions.ts';
 import { Button, Fader, Menu, Meter } from '../controls.tsx';
 import { showDialog } from '../dialogs/ask.tsx';
+import { DelayButton } from '../dialogs/DelayDialog.tsx';
 import { HearYourself, InputDialog, openInputMenu } from '../dialogs/InputDialog.tsx';
 import { KeyboardDialog, openKeyboardMenu } from '../dialogs/KeyboardDialog.tsx';
 import { formatDb, formatPan } from '../format.ts';
@@ -72,6 +73,7 @@ export function TrackSheet() {
         {t.kind !== 'audio' ? <Button icon="keys" onClick={() => showDialog(<KeyboardDialog trackId={t.id} />)}>Keyboard: {keyboardLabel(t.id)}</Button> : (
           <>
             <Button icon="mic" onClick={() => showDialog(<InputDialog trackId={t.id} />)}>Choose the input</Button>
+            <DelayButton trackId={t.id} />
             <HearYourself trackId={t.id} />
           </>
         )}

@@ -47,7 +47,7 @@ export function TakeHeads({ row }: { row: TrackRow }) {
 function Foot({ comp }: { comp: Comp }) {
   return (
     <div className="takes-foot">
-      <Button title="Keep what you hear as one clip and remove the takes" onClick={() => run(flatten(comp))}>Flatten</Button>
+      <Button title="Keep what you hear as one clip and remove the takes" onClick={() => run(flatten(comp))}>Join into one clip</Button>
       <Button onClick={() => closeTakes(comp.trackId)}>Close takes</Button>
     </div>
   );

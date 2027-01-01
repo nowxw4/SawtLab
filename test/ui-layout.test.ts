@@ -8,12 +8,13 @@ import { presetOf, presets } from '../src/ui/dock/presets.ts';
 import { toEffect } from '../src/ui/dock/chain.ts';
 
 Object.assign(globalThis, { location: { origin: '', pathname: '' } });
-const { SongName } = await import('../src/ui/TopBar.tsx');
-const { BottomBar, DockFrame } = await import('../src/ui/DockFrame.tsx');
+const { SongName, TopBar } = await import('../src/ui/TopBar.tsx');
+const { DockFrame } = await import('../src/ui/DockFrame.tsx');
+const { toggleLooper, useLooper } = await import('../src/ui/looper/state.ts');
 const { Pop } = await import('../src/ui/dock/shared.tsx');
-const { TrackHeads } = await import('../src/ui/TrackHeads.tsx');
+const { trackMenu, TrackHeads } = await import('../src/ui/TrackHeads.tsx');
 const { foldedOf, useView } = await import('../src/ui/view.ts');
-const { FOLDED_HEIGHT, GAP } = await import('../src/ui/timeline/layout.ts');
+const { FOLDED_HEIGHT, GAP, TRACK_HEIGHT } = await import('../src/ui/timeline/layout.ts');
 const { viewRows } = await import('../src/ui/timeline/Timeline.tsx');
 const { clipColors } = await import('../src/ui/timeline/paint.ts');
 
@@ -50,15 +51,16 @@ it('folds a track to one line with a lower lane, remembers it, and changes nothi
   open('audio', 'drums');
   const ui = show(TrackHeads, {});
   ui.get('Volume of audio');
-  fire(ui.get('Fold audio'), 'onClick');
+  const choose = (label: string) => (trackMenu(studio().project.tracks[0]!).find((i) => typeof i === 'object' && 'label' in i && i.label === label) as { run(): void }).run();
+  choose('Show in one line');
   refresh();
   expect(ui.find('Volume of audio')).toBeUndefined();
   ui.get('Volume of drums');
-  expect(viewRows(studio().project, useView.getState()).map((r) => r.height)).toEqual([FOLDED_HEIGHT + GAP, 72 + GAP]);
+  expect(viewRows(studio().project, useView.getState()).map((r) => r.height)).toEqual([FOLDED_HEIGHT + GAP, TRACK_HEIGHT + GAP]);
   expect(foldedOf('song')).toEqual(new Set(['audio']));
   expect(foldedOf('another')).toEqual(new Set());
   expect(studio().past).toEqual([]);
-  fire(ui.get('Unfold audio'), 'onClick');
+  choose('Show in full');
   expect(foldedOf('song')).toEqual(new Set());
 });
 
@@ -94,57 +96,58 @@ it('puts a panel in its place again when it grows', () => {
   } finally { globalThis.ResizeObserver = kept; }
 });
 
-describe('the bar at the bottom', () => {
-  it('names the panels after the kind of the selected track', () => {
+describe('the panel below the song', () => {
+  it('names its tabs after the kind of the selected track', () => {
     open('audio', 'instrument', 'drums');
-    const ui = show(BottomBar, {});
+    const ui = show(DockFrame, {});
     const tabs = () => ui.all('[role="tab"]').map((t) => t.words);
-    for (const [kind, first] of [['audio', 'Tuning'], ['instrument', 'Instrument'], ['drums', 'Drum kit']] as const) {
+    for (const [kind, own] of [['audio', 'Tune'], ['instrument', 'Instrument'], ['drums', 'Drum kit']] as const) {
       studio().selectTrack(kind);
       refresh();
-      expect(tabs()).toEqual([first, 'Effects', 'Editor', 'Mixer']);
+      expect(tabs()).toEqual(['Effects', own, 'Edit', 'Mixer']);
     }
   });
-  it('dims the panels of a track while none is selected, and still reaches the mixer', () => {
+  it('dims the tabs of a track while none is selected, and still reaches the mixer', () => {
     open();
-    const ui = show(BottomBar, {});
+    const ui = show(DockFrame, {});
     expect(ui.all('[role="tab"]').map((t) => !!attribute(t, 'disabled'))).toEqual([true, true, true, false]);
-    expect(attribute(ui.get('Mixer'), 'tabIndex')).toBe(0);
+    expect(attribute(ui.all('[role="tab"]')[3]!, 'tabIndex')).toBe(0);
   });
-  it('has a button for the sounds, which shows whether they are open', () => {
-    const bar = show(BottomBar, {});
-    const pressed = () => attribute(bar.get('Sounds'), 'aria-pressed');
-    const seen = [pressed()];
-    for (let i = 0; i < 2; i++) { fire(bar.get('Sounds'), 'onClick'); refresh(); seen.push(pressed()); }
-    expect(seen).toEqual([false, true, false]);
-  });
-  it('has a button for the Looper, which takes turns with the panels', () => {
+  it('takes turns with the Looper', () => {
     open('audio');
     studio().selectTrack('audio');
-    const bar = show(BottomBar, {});
-    const pressed = () => attribute(bar.get('Looper'), 'aria-pressed');
-    const seen = [pressed()];
-    for (const name of ['Looper', 'Tuning', 'Looper', 'Looper']) { fire(bar.get(name), 'onClick'); refresh(); seen.push(pressed()); }
+    const dock = show(DockFrame, {});
+    const seen = [useLooper.getState().open];
+    for (const step of [toggleLooper, () => fire(dock.get('Tune'), 'onClick'), toggleLooper, toggleLooper]) { step(); refresh(); seen.push(useLooper.getState().open); }
     expect(seen).toEqual([false, true, false, true, false]);
   });
-  it('opens a panel above itself, and closes it with a second press', () => {
+  it('opens with a tab, and closes with a second press', () => {
     open('audio');
     studio().selectTrack('audio');
-    const bar = show(BottomBar, {});
     const dock = show(DockFrame, {});
     expect(dock.find('Close the dock')).toBeUndefined();
-    fire(bar.get('Tuning'), 'onClick');
+    fire(dock.get('Tune'), 'onClick');
     refresh();
     // The input stands on the left of a voice's tuning, and its volume on the right.
     for (const name of ['Input level', 'Volume of audio', 'Pan of audio', 'Close the dock']) dock.get(name);
-    press(bar.get('Tuning'), 'ArrowRight');
+    press(dock.get('Tune'), 'ArrowLeft');
     refresh();
-    expect(attribute(bar.get('Effects'), 'aria-selected')).toBe(true);
+    expect(attribute(dock.get('Effects'), 'aria-selected')).toBe(true);
     expect(dock.find('Input level')).toBeUndefined();
-    fire(bar.get('Effects'), 'onClick');
+    fire(dock.get('Effects'), 'onClick');
     refresh();
     expect(dock.find('Close the dock')).toBeUndefined();
   });
+});
+
+it('shows one panel beside the song at a time', () => {
+  open('audio');
+  const bar = show(TopBar, { openFiles: () => {} });
+  const names = ['Lyrics and notes', 'Sounds', 'Mastering'];
+  const pressed = () => names.filter((n) => attribute(bar.get(n), 'aria-pressed'));
+  const seen = [pressed()];
+  for (const name of [...names, 'Mastering']) { fire(bar.get(name), 'onClick'); refresh(); seen.push(pressed()); }
+  expect(seen).toEqual([[], ['Lyrics and notes'], ['Sounds'], ['Mastering'], []]);
 });
 
 it('keeps the name of a clip readable on every colour a track can have', () => {

@@ -1,6 +1,7 @@
 /**
  * The open song has an address, `#song/<id>`, on top of the Library's. So the browser's Back button leaves the song, and
- * Forward and a reload open it again. A band's page in the Library has one too, `#band/<id>`, between the two. This file
+ * Forward and a reload open it again. The page of a song and of a band in the Library have one too, `#project/<id>` and
+ * `#band/<id>`, between the two. This file
  * follows what is open; nobody else has to think of the address.
  */
 import { create } from 'zustand';
@@ -19,15 +20,37 @@ const isAbove = (): boolean => !!(history.state as Partial<typeof ABOVE> | null)
 const library = (): string => location.pathname + location.search;
 const addressOf = (id: Id): string => `#song/${encodeURIComponent(id)}`;
 
-/** The band whose page the Library shows, also while a song is open over it. */
-export const useBand = create<{ id: string | null }>(() => ({ id: null }));
-/** Null: the Library's own lists. */
-export function showBand(id: string | null): void {
-  useBand.setState({ id });
+/** The band or song whose page the Library shows, also while a song is open over it. */
+export const useBand = create<{ id: string | null; song: Id | null; page: string | null }>(() => ({ id: null, song: null, page: null }));
+/** The other screens: voice training, mastering, and what a Project Link or a revision link opens. */
+const PAGES = /^#(voice|mastering|(?:join|revision)\/[A-Z2-7]{32})$/;
+export function showPage(page: string): void {
+  useBand.setState({ id: null, song: null, page });
   tell();
 }
+/** Null: the Library's own lists. */
+export function showBand(id: string | null): void {
+  useBand.setState({ id, song: null, page: null });
+  tell();
+}
+/** The page of a song: its versions, and what can be done with it. */
+export function showProject(song: Id): void {
+  useBand.setState({ id: null, song, page: null });
+  tell();
+}
+const askedProject = (): Id | null => {
+  const id = /^#project\/(.+)$/.exec(location.hash)?.[1];
+  try { return id ? decodeURIComponent(id) : null; } catch { return null; }
+};
 /** Without the online settings it is an address like any other that means nothing here. */
 const askedBand = (): string | null => (onlineAvailable && /^#band\/([0-9a-f-]{36})$/.exec(location.hash)?.[1]) || null;
+
+const askedOther = (): string | null => PAGES.exec(location.hash)?.[1] ?? null;
+const pageOf = (band: string | null, song: Id | null, page: string | null): string | null => (band ? `#band/${band}` : song ? `#project/${encodeURIComponent(song)}` : page && `#${page}`);
+/** The page's address, as it is shown and as the browser has it. */
+const shownPage = () => pageOf(useBand.getState().id, useBand.getState().song, useBand.getState().page);
+const askedPage = () => pageOf(askedBand(), askedProject(), askedOther());
+const takePage = (): void => useBand.setState({ id: askedBand(), song: askedProject(), page: askedOther() });
 
 const openSong = (): Id | null => (useApp.getState().screen === 'studio' ? useStudio.getState().project.id : null);
 function askedFor(): Id | null {
@@ -36,15 +59,15 @@ function askedFor(): Id | null {
 }
 
 /** An invitation, a published song or a preset. */
-const isForeign = (): boolean => !!location.hash && !askedFor() && !askedBand();
+const isForeign = (): boolean => !!location.hash && !askedFor() && !askedPage();
 
 function takePresetAddress(): Promise<void> | undefined {
   const hash = location.hash;
   if (!hash.startsWith(PRESET_HASH)) return;
   const id = openSong();
-  const band = useBand.getState().id;
+  const page = shownPage();
   // Restore the address of the screen underneath, without following it or adding a history entry.
-  history.replaceState(history.state, '', library() + (id ? addressOf(id) : band ? `#band/${band}` : ''));
+  history.replaceState(history.state, '', library() + (id ? addressOf(id) : page ?? ''));
   return offerPresetLink(hash, location.origin + location.pathname);
 }
 
@@ -60,22 +83,22 @@ let wake = (): void => {};
 function tell(): void {
   if (following || leaving) return;
   const [id, at] = [openSong(), askedFor()];
-  const [band, atBand] = [useBand.getState().id, askedBand()];
-  if (id === at && (id || band === atBand)) return;
+  const [page, atPage] = [shownPage(), askedPage()];
+  if (id === at && (id || page === atPage)) return;
   if (id && at) history.replaceState(history.state, '', addressOf(id));
   else if (id) history.pushState(ABOVE, '', addressOf(id));
-  else if (at ? isAbove() : !band && isAbove()) {
+  else if (at ? isAbove() : !page && isAbove()) {
     leaving = setTimeout(landed, 1000);
     history.back();
-  } else if (band && atBand) history.replaceState(history.state, '', `#band/${band}`);
-  else if (band && !at) history.pushState(ABOVE, '', `#band/${band}`);
-  else history.replaceState(null, '', library() + (band ? `#band/${band}` : ''));
+  } else if (page && atPage) history.replaceState(history.state, '', page);
+  else if (page && !at) history.pushState(ABOVE, '', page);
+  else history.replaceState(null, '', library() + (page ?? ''));
 }
 function landed(): void {
   clearTimeout(leaving);
   leaving = undefined;
-  // After a reload with a song open, only the address below it knows of the band.
-  if (!openSong() && !useBand.getState().id) useBand.setState({ id: askedBand() });
+  // After a reload with a song open, only the address below it knows of the page.
+  if (!openSong() && !shownPage()) takePage();
   tell();
 }
 
@@ -94,7 +117,7 @@ async function follow(): Promise<void> {
     const at = askedFor();
     // Other addresses, such as an invitation, belong to somebody else, and the song stays open.
     if (isForeign()) continue;
-    if (!at) useBand.setState({ id: askedBand() });
+    if (!at) takePage();
     if (at === openSong()) continue;
     // An open dialog belongs to the screen that goes away.
     closeDialog();
@@ -127,11 +150,11 @@ export async function openAddress(): Promise<void> {
   const preset = takePresetAddress();
   await db.expireDeleted(KEEP_DAYS * 86_400_000).catch(console.error);
   if (preset) return preset;
-  const [id, band] = [askedFor(), askedBand()];
-  if (!id && !band) return;
+  const [id, page] = [askedFor(), askedPage()];
+  if (!id && !page) return;
   if (!isAbove()) {
     history.replaceState(null, '', library());
-    history.pushState(ABOVE, '', id ? addressOf(id) : `#band/${band}`);
+    history.pushState(ABOVE, '', id ? addressOf(id) : page!);
   }
   await follow();
 }

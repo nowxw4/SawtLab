@@ -77,7 +77,7 @@ export interface GraphOptions {
   part?: { only: ReadonlySet<Id> } | { without: ReadonlySet<Id>; latency: number };
 }
 
-export interface Level { peak: number; rms: number }
+export interface Level { peak: number; rms: number; /** The loudness of the left and the right. */ sides?: [number, number] }
 export interface SpectrumReading { bins: Float32Array; sampleRate: number }
 
 /** Seconds a fader takes to reach a new value, and a restarted track to fade over. */
@@ -215,16 +215,17 @@ class Meter {
   /** The louder side of the last 46 ms. */
   read(): Level {
     this.asked = performance.now();
-    const level = { peak: 0, rms: 0 };
+    const level = { peak: 0, rms: 0, sides: [0, 0] as [number, number] };
     if (this.taps[0]!.context.currentTime < this.old) return level;
-    for (const tap of this.taps) {
+    for (const [side, tap] of this.taps.entries()) {
       tap.getFloatTimeDomainData(this.data);
       let sum = 0;
       for (const v of this.data) {
         level.peak = Math.max(level.peak, Math.abs(v));
         sum += v * v;
       }
-      level.rms = Math.max(level.rms, Math.sqrt(sum / this.data.length));
+      level.sides[side] = Math.sqrt(sum / this.data.length);
+      level.rms = Math.max(level.rms, level.sides[side]!);
     }
     return level;
   }
@@ -268,6 +269,32 @@ class SpectrumTap {
     if (this.source && this.tap) try { this.source.disconnect(this.tap); } catch {}
     this.source = null;
     this.tap = null;
+  }
+}
+
+/** The sound of a track as it was sung or played, before tuning and effects. */
+class VoiceTap {
+  readonly trackId: Id;
+  private readonly tap: AnalyserNode;
+  private source: AudioNode | null = null;
+
+  constructor(context: BaseAudioContext, trackId: Id, fftSize: number) {
+    this.trackId = trackId;
+    this.tap = new AnalyserNode(context, { fftSize });
+  }
+
+  attach(source: AudioNode | null): void {
+    if (source === this.source) return;
+    if (this.source) try { this.source.disconnect(this.tap); } catch {}
+    this.source = source;
+    source?.connect(this.tap);
+  }
+
+  /** Fills `into` with the latest sound and says its sample rate, or null where the track is silent. */
+  read(into: Float32Array<ArrayBuffer>): number | null {
+    if (!this.source) return null;
+    this.tap.getFloatTimeDomainData(into);
+    return this.tap.context.sampleRate;
   }
 }
 
@@ -760,6 +787,7 @@ export class Graph {
   private readonly routes = new Map<AudioNode, { wait: number; delay: DelayNode | null }>();
   private masterMeter: Meter | null = null;
   private readonly spectra = new Set<SpectrumTap>();
+  private readonly voiceTaps = new Set<VoiceTap>();
   private copies = new Map<AudioBuffer, { span: Span; clip: Clip }[]>();
   private tracksFirst = false;
   private held = new Map<string, (at: number) => void>();
@@ -1132,6 +1160,7 @@ export class Graph {
     }
     this.refresh(restart, relane);
     if (rebuilt) for (const tap of this.spectra) tap.attach(this.effectOutput(tap.ownerId, tap.effectId));
+    if (rebuilt) for (const tap of this.voiceTaps) tap.attach(this.strips.get(tap.trackId)?.input ?? null);
     this.joinRest();
     this.chooseMix();
   }
@@ -1444,9 +1473,19 @@ export class Graph {
     };
   }
 
+  /** Listens to a track before its tuning and effects, until `stop()` is called. */
+  watchVoice(trackId: Id, fftSize: number): { read(into: Float32Array<ArrayBuffer>): number | null; stop(): void } {
+    const tap = new VoiceTap(this.ctx, trackId, fftSize);
+    tap.attach(this.strips.get(trackId)?.input ?? null);
+    this.voiceTaps.add(tap);
+    return { read: (into) => tap.read(into), stop: () => { this.voiceTaps.delete(tap); tap.attach(null); } };
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const tap of this.voiceTaps) tap.attach(null);
+    this.voiceTaps.clear();
     for (const tap of this.spectra) tap.drop();
     this.spectra.clear();
     for (const s of this.strips.values()) s.dispose();

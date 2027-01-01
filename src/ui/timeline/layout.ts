@@ -3,13 +3,13 @@ import type { Id, Project, Region, Track, TrackGroup } from '../../model/types.t
 import { slopeOf } from '../../engine/regions.ts';
 import { regionEnd } from '../../model/ops.ts';
 
-export const TRACK_HEIGHT = 72;
+export const TRACK_HEIGHT = 88;
 /** A folded track: its name in one line, and clips just high enough to see where they are. */
 export const FOLDED_HEIGHT = 32;
 export const GROUP_HEIGHT = 32;
 export const LANE_HEIGHT = 56;
 /** The dark strip at the end of every row, which sets it apart from the next. heads.css draws the same one. */
-export const GAP = 5;
+export const GAP = 2;
 /** On phones each track's name stands above its clips, as high as a finger needs, and the clips are a little lower. */
 export const NAME_HEIGHT = 36;
 const PHONE = { track: 52 - GAP, group: 44, take: 48, foot: 52 };

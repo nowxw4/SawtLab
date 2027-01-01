@@ -12,10 +12,10 @@ import { loopAround, removeMarker, setLoopRange, updateMarker } from '../edits.t
 import { formatBars } from '../format.ts';
 import { barStride, divisionSeconds, gridLines, numbersBeats } from '../grid.ts';
 import { gridSeconds, player, transport, useView } from '../session.ts';
-import { FONT, INK } from './paint.ts';
+import { FONT, GRID, INK } from './paint.ts';
 import { useRedraw } from './redraw.ts';
 
-const LOOP_BAND = 12;
+const LOOP_BAND = 18;
 const HEIGHT = 40;
 
 export const renameMarker = (m: Marker): void => askText({
@@ -24,12 +24,12 @@ export const renameMarker = (m: Marker): void => askText({
 
 export function paintRuler(ctx: CanvasRenderingContext2D, width: number, p: Project): void {
   const { pps, scrollX } = useView.getState();
-  ctx.fillStyle = '#211d1a';
+  ctx.fillStyle = GRID.ruler;
   ctx.fillRect(0, 0, width, HEIGHT);
   const { loop } = p;
-  ctx.fillStyle = loop.enabled ? INK.lamp : '#4a423b';
-  ctx.fillRect(loop.start * pps - scrollX, 0, (loop.end - loop.start) * pps, loop.enabled ? 5 : 3);
-  if (loop.enabled) for (const t of [loop.start, loop.end]) ctx.fillRect(Math.round(t * pps - scrollX) - (t === loop.end ? 2 : 0), 0, 2, LOOP_BAND);
+  const from = Math.round(loop.start * pps - scrollX), to = Math.round(loop.end * pps - scrollX);
+  ctx.fillStyle = loop.enabled ? GRID.loop : '#1d2125';
+  ctx.fillRect(from, 0, to - from, loop.enabled ? LOOP_BAND : 3);
   const stride = barStride(p, pps);
   ctx.font = `500 11px ${FONT}`;
   ctx.textBaseline = 'alphabetic';
@@ -41,12 +41,24 @@ export function paintRuler(ctx: CanvasRenderingContext2D, width: number, p: Proj
     const x = Math.round(line.time * pps - scrollX);
     const bar = line.level === 'bar';
     const numbered = (bar ? (line.bar - 1) % stride === 0 : beats) && (x === 0 || x >= taken);
-    ctx.fillStyle = numbered ? '#6b6057' : INK.line;
-    ctx.fillRect(x, !bar ? (numbered ? 24 : 35) : numbered ? 14 : 30, 1, HEIGHT);
-    if (numbered && x) { ctx.fillStyle = INK.dim; ctx.fillText(bar ? String(line.bar) : `${line.bar}.${line.beat}`, x + 4, 24); }
+    // A numbered bar goes all the way up, the others are short marks at the bottom.
+    const top = bar && (line.bar - 1) % stride === 0 ? 0 : HEIGHT - 9;
+    ctx.fillStyle = GRID.tick;
+    ctx.fillRect(x, top, 1, HEIGHT - top);
+    if (numbered && x) { ctx.fillStyle = bar ? INK.text : INK.dim; ctx.fillText(bar ? String(line.bar) : `${line.bar}.${line.beat}`, x + 4, 14); }
   }
-  ctx.fillStyle = INK.dim;
-  ctx.fillText(first, 4, 24);
+  ctx.fillStyle = INK.text;
+  ctx.fillText(first, 4, 14);
+  if (loop.enabled) {
+    // Its two ends, each with a corner to take hold of.
+    ctx.fillStyle = GRID.loopEdge;
+    for (const [x, way] of [[from, 1], [to, -1]] as const) {
+      ctx.fillRect(way > 0 ? x : x - 1, 0, 1, LOOP_BAND);
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x + way * 6, 0); ctx.lineTo(x, 6);
+      ctx.fill();
+    }
+  }
   for (const m of p.markers) {
     const x = Math.round(m.time * pps - scrollX);
     const w = ctx.measureText(m.name).width + 10;
@@ -65,8 +77,6 @@ export function paintRuler(ctx: CanvasRenderingContext2D, width: number, p: Proj
     ctx.lineTo(end * pps - scrollX, HEIGHT - 1);
     ctx.stroke();
   }
-  ctx.fillStyle = INK.line;
-  ctx.fillRect(0, HEIGHT - 1, width, 1);
 }
 
 let measure: CanvasRenderingContext2D | null = null;
@@ -137,7 +147,7 @@ export function Ruler() {
   });
   useRedraw(canvas, (ctx, width, height) => {
     // Phones make it taller, for the finger; what it shows stays at the bottom.
-    ctx.fillStyle = '#211d1a';
+    ctx.fillStyle = GRID.ruler;
     ctx.fillRect(0, 0, width, height);
     ctx.translate(0, height - HEIGHT);
     paintRuler(ctx, width, song());

@@ -17,7 +17,7 @@ const { droppedFiles, takeFiles } = await import('../src/ui/files.ts');
 const { useToasts } = await import('../src/ui/toast.ts');
 const { saveNow, useApp } = await import('../src/ui/song.ts');
 const { db, transport, useTransportState, useView } = await import('../src/ui/session.ts');
-const { GAP, LANE_HEIGHT } = await import('../src/ui/timeline/layout.ts');
+const { GAP, LANE_HEIGHT, TRACK_HEIGHT } = await import('../src/ui/timeline/layout.ts');
 const { ours } = await import('../src/sounds/catalogue.ts');
 
 const song = () => useStudio.getState().project;
@@ -43,7 +43,7 @@ const over = (at: ReturnType<typeof point>, types: string[], { taken = false, st
 const shown = () => { const to = useDrop.getState().look?.(); return to ? ghostsOf(song(), useView.getState(), to) : null; };
 const drop = (files: File[], at?: ReturnType<typeof point>) => takeFiles(files, () => {}, () => {}, at && dropPlace(at));
 const places = () => song().tracks.map((t) => [t.name, t.regions.map((r) => r.start)]);
-const STEP = 72 + GAP;
+const STEP = TRACK_HEIGHT + GAP;
 let playhead = 0;
 
 beforeEach(() => {
@@ -60,7 +60,7 @@ describe('files', () => {
   it('over an audio track show in its lane at the snapped time, and land there', async () => {
     const at = point(403, 30);
     expect(over(at, ['audio/wav'])).toBe(false);
-    expect(shown()).toEqual({ line: 400, ghosts: [{ left: 400, top: 0, width: 400, height: 72, color: '#123456', name: undefined, where: 'Voice, bar 5', open: true }] });
+    expect(shown()).toEqual({ line: 400, ghosts: [{ left: 400, top: 0, width: 400, height: TRACK_HEIGHT, color: '#123456', name: undefined, where: 'Voice, bar 5', open: true }] });
     await drop([wav('a.wav')], at);
     expect(places()).toEqual([['Voice', [8]], ['Keys', []]]);
   });
@@ -68,7 +68,7 @@ describe('files', () => {
     const at = point(451, STEP + 10);
     over(at, ['audio/wav']);
     const { ghosts, line } = shown()!;
-    expect([line, ghosts]).toMatchObject([450, [{ top: 2 * STEP, height: 72, color: undefined, where: 'New track, bar 5.3' }]]);
+    expect([line, ghosts]).toMatchObject([450, [{ top: 2 * STEP, height: TRACK_HEIGHT, color: undefined, where: 'New track, bar 5.3' }]]);
     await drop([wav('a.wav')], at);
     expect(places()).toEqual([['Voice', []], ['Keys', []], ['a', [9]]]);
   });
@@ -145,15 +145,15 @@ describe('files', () => {
     useView.setState({ height: 3 * STEP });
     over(point(0, 30), Array(4).fill('audio/wav'));
     expect(shown()!.ghosts.map((g) => [g.top, g.where])).toEqual([[0, 'Voice, bar 1'], [2 * STEP, 'New track, bar 1, and 2 more']]);
-    useView.setState({ height: 80 });
+    useView.setState({ height: TRACK_HEIGHT + 8 });
     expect(shown()!.ghosts.map((g) => [g.top, g.where])).toEqual([[0, 'Voice, bar 1, and 3 more']]);
   });
   it('stay at the lower edge when the new track is out of sight, and keep to the height of the rows', () => {
     useView.setState({ height: 200, rowScale: 1.5 });
     over(point(0, 190), ['audio/wav']);
-    expect(shown()!.ghosts).toMatchObject([{ top: 200 - 108, height: 108 }]);
+    expect(shown()!.ghosts).toMatchObject([{ top: 200 - 1.5 * TRACK_HEIGHT, height: 1.5 * TRACK_HEIGHT }]);
     useView.setState({ height: 900, automation: true });
-    expect(shown()!.ghosts).toMatchObject([{ top: 2 * (108 + LANE_HEIGHT + GAP), height: 108 }]);
+    expect(shown()!.ghosts).toMatchObject([{ top: 2 * (1.5 * TRACK_HEIGHT + LANE_HEIGHT + GAP), height: 1.5 * TRACK_HEIGHT }]);
   });
   it('that may be a song, and everything in the Library or while recording, get the whole window', () => {
     for (const types of [['application/x-zip-compressed'], ['audio/wav', '']]) {
@@ -186,7 +186,7 @@ describe('files', () => {
     over(at, ['audio/wav']);
     useView.setState({ scrollX: 210, scrollY: 20 });
     // 310 snaps to 300, or 6 seconds.
-    expect(shown()).toMatchObject({ line: 90, ghosts: [{ left: 90, top: 0, height: 52, where: 'Voice, bar 4' }] });
+    expect(shown()).toMatchObject({ line: 90, ghosts: [{ left: 90, top: 0, height: TRACK_HEIGHT - 20, where: 'Voice, bar 4' }] });
     await drop([wav('a.wav')], at);
     expect(places()[0]).toEqual(['Voice', [6]]);
     // Begins out of sight.

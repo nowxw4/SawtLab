@@ -428,7 +428,7 @@ it('puts this song first and opens recent songs from one line', async () => {
     await Promise.resolve();
     fire(bar.get(/Song menu,/), 'onClick');
     const names = menu.all('span').filter((el) => attribute(el, 'className') === 'ctl-menu-text').map((el) => el.words);
-    expect(names.slice(0, 5)).toEqual(['Rename', 'Save version', 'Version history', 'Duplicate', 'Lyrics and notes']);
+    expect(names.slice(0, 5)).toEqual(['Rename', 'Save version', 'Version history', 'Project page', 'Duplicate']);
     expect(menu.text()).toMatch(/New song.*Open….*Recent songs/);
     expect(menu.find('Earlier')).toBeUndefined();
     fire(menu.get('Recent songs'), 'onClick');

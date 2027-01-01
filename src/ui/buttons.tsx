@@ -126,7 +126,7 @@ export function NumberField({ label, value, min, max, step = 1, digits = 2, unit
 }
 
 /** -60 dB..0 dB on the meter's length. */
-const meterPosition = (gain: number) => (gain > 0.001 ? clamp((toDb(gain) + 60) / 60, 0, 1) : 0);
+export const meterPosition = (gain: number) => (gain > 0.001 ? clamp((toDb(gain) + 60) / 60, 0, 1) : 0);
 
 /** Live level. `read` is called on every frame and must be cheap. */
 export function Meter({ read, vertical, label }: { read(): { peak: number; rms: number }; vertical?: boolean; label: string }) {

@@ -850,11 +850,8 @@ PERFORMANCE OF THIS SOFTWARE.
 5. Fonts
 ==============================================================================
 
-Barlow Semi Condensed: @fontsource/barlow-semi-condensed
-Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
-
-Jost: @fontsource-variable/jost
-Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
+Montserrat: @fontsource-variable/montserrat
+Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

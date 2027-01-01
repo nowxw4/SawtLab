@@ -7,7 +7,7 @@ import { renderProject } from '../engine/offline.ts';
 import { edit, song } from './actions.ts';
 import { audio, instead, syncPlayer, toast, useTransportState } from './session.ts';
 import { storeSound } from './sounds.ts';
-import { chooseTake, type Comp, type CompKey, compOf, deleteTake, findComp, flattenComp, onlyTake, type Take } from './takes.ts';
+import { chooseTake, type Comp, type CompKey, compOf, compsOn, deleteTake, findComp, flattenComp, onlyTake, type Take } from './takes.ts';
 
 interface TakesView {
   /** One comp for each track that has its takes open. */
@@ -44,6 +44,37 @@ export function toggleTakes(trackId: Id, regionId: Id): boolean {
   }
   return true;
 }
+
+/** How many recorded parts of a track have takes to choose from. Kept for each version of the track, because every head asks. */
+const counted = new WeakMap<Track, { assets: Project['assets']; count: number }>();
+export function partsWithTakes(p: Project, track: Track): number {
+  if (track.kind !== 'audio') return 0;
+  const known = counted.get(track);
+  if (known?.assets === p.assets) return known.count;
+  const count = compsOn(p, track.id).length;
+  counted.set(track, { assets: p.assets, count });
+  return count;
+}
+/** The arrow on a track: the takes of the chosen clip, or of the first one that has any. */
+export function toggleTrackTakes(trackId: Id): void {
+  const { project, selection } = useStudio.getState();
+  if (openComp(project, trackId)) { closeTakes(trackId); return; }
+  const comps = compsOn(project, trackId);
+  const comp = comps.find((c) => c.clips.some((r) => selection.regionIds.has(r.id))) ?? comps[0];
+  if (comp) useTakes.setState((s) => ({ open: { ...s.open, [trackId]: keyOf(comp) } }));
+}
+// While a track has its takes open, choosing another of its clips shows that one's.
+useStudio.subscribe((s, old) => {
+  if (s.selection === old.selection || s.selection.regionIds.size !== 1) return;
+  const [id] = s.selection.regionIds;
+  for (const trackId of Object.keys(useTakes.getState().open)) {
+    const comp = compOf(s.project, trackId, id!);
+    if (comp && !openComp(s.project, trackId)?.clips.some((r) => r.id === id)) {
+      closeTakes(trackId);
+      useTakes.setState((t) => ({ open: { ...t.open, [trackId]: keyOf(comp) } }));
+    }
+  }
+});
 
 /** Hear one take by itself in the song, or with null what was put together. */
 function hearOnly(only: TakesView['only']): void {

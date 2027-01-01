@@ -4,15 +4,17 @@ import { automationAt, loopStart, phaseOf, regionEnd, straightPoints } from '../
 import { isOurs, isUncut, pieceOf } from '../../engine/kept.ts';
 import { envelope, type Faded, slopeOf } from '../../engine/regions.ts';
 import { originalId } from '../edits.ts';
-import { gridLines } from '../grid.ts';
+import { gridLines, lightBands } from '../grid.ts';
 import type { LaneInfo } from '../lanes.ts';
 import { toPosition } from '../range.ts';
-import { CLIP_HEADER, GAP, LANE_HEIGHT, type Row, rowsHeight, TAKES_WIDTH, type TrackRow } from './layout.ts';
+import { CLIP_HEADER, GAP, LANE_HEIGHT, type Row, TAKES_WIDTH, type TrackRow } from './layout.ts';
 import type { Comp } from '../takes.ts';
 import { levelFor, type Peaks, peakBetween } from './peaks.ts';
 
-export const INK = { bg: '#171412', text: '#f3eadb', dim: '#b0a493', lamp: '#b9a5f0', rec: '#ff5a45', line: '#3a342f' };
-export const FONT = '"Barlow Semi Condensed", system-ui, sans-serif';
+export const INK = { bg: '#0f1112', text: '#f7f8f9', dim: '#98a1ab', lamp: '#4da3ff', rec: '#ff4a38', line: '#2e343a' };
+/** The ground behind the clips: the ruler, the two bands that take turns, and their lines. */
+export const GRID = { ruler: '#0f1214', dark: '#14191b', light: '#181d20', bar: '#282e32', beat: '#22282b', fine: '#1c2124', tick: '#3f464f', gap: '#010101', loop: '#3e1918', loopEdge: '#ac3b34' };
+export const FONT = '"Montserrat Variable", system-ui, sans-serif';
 
 const mixed = new Map<string, string>();
 /** `a` with a share of `b` in it. Both "#rrggbb". */
@@ -32,8 +34,8 @@ export function mix(a: string, b: string, share: number): string {
  * colour. A chosen clip is lighter, besides its outline, and a muted one grey. The name reads 4.5:1 or better on any colour.
  */
 export function clipColors(track: string, muted: boolean, selected: boolean): { ground: string; strip: string; wave: string } {
-  const wave = muted ? '#7a7067' : track;
-  return { ground: mix(wave, INK.bg, selected ? 0.52 : 0.62), strip: mix(wave, INK.bg, selected ? 0.66 : 0.74), wave };
+  const wave = muted ? '#67707a' : track;
+  return { ground: mix(wave, INK.bg, selected ? 0.38 : 0.48), strip: mix(wave, INK.bg, 0.64), wave };
 }
 
 export interface LiveTake { trackId: Id; start: number; end: number; /** Loudness per step, 0..1. */ levels: readonly number[]; step: number }
@@ -66,37 +68,24 @@ export interface Scene {
 
 export function paintTimeline(s: Scene): void {
   const { ctx, width, height, scrollX, scrollY, pps, project } = s;
-  ctx.fillStyle = INK.bg;
-  ctx.fillRect(0, 0, width, height);
-  const visible = s.rows.filter((r) => r.y + r.height > scrollY && r.y < scrollY + height);
-  // Every row lies on a hint of its track's colour. On phones that begins at the name, above the clips.
-  let top = 0;
-  for (const row of s.rows) {
-    const bottom = row.y + row.height;
-    if (bottom > scrollY && top < scrollY + height) {
-      ctx.fillStyle = row.type === 'group' ? '#1c1815' : row.track.id === s.trackId ? mix(row.track.color, '#2a2420', 0.9) : mix(row.track.color, '#1f1b18', 0.93);
-      ctx.fillRect(0, top - scrollY, width, bottom - top);
-    }
-    top = bottom;
-  }
-  // Below the last track there is nothing to line up with.
-  const end = s.rows.length ? Math.min(height, rowsHeight(s.rows) - scrollY) : height;
   const from = scrollX / pps;
   const to = (scrollX + width) / pps;
-  for (const line of gridLines(project, from, to, pps, s.snapSeconds)) {
-    ctx.fillStyle = line.level === 'bar' ? INK.line : line.level === 'beat' ? '#2a2521' : '#221e1b';
-    ctx.globalAlpha = line.level === 'bar' ? 1 : 0.6;
-    ctx.fillRect(Math.round(line.time * pps - scrollX), 0, 1, end);
+  ctx.fillStyle = GRID.dark;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = GRID.light;
+  for (const band of lightBands(project, from, to, pps)) {
+    const x = Math.round(band.start * pps - scrollX);
+    ctx.fillRect(x, 0, Math.round(band.end * pps - scrollX) - x, height);
   }
-  ctx.globalAlpha = 1;
-  if (project.loop.enabled) {
-    ctx.fillStyle = '#b9a5f00b';
-    ctx.fillRect(project.loop.start * pps - scrollX, 0, (project.loop.end - project.loop.start) * pps, height);
+  const visible = s.rows.filter((r) => r.y + r.height > scrollY && r.y < scrollY + height);
+  for (const line of gridLines(project, from, to, pps, s.snapSeconds)) {
+    ctx.fillStyle = GRID[line.level];
+    ctx.fillRect(Math.round(line.time * pps - scrollX), 0, 1, height);
   }
   for (const row of visible) {
     if (row.type === 'group' && row.group.collapsed) paintGroup(s, row);
-    ctx.fillStyle = '#0d0b0a';
-    ctx.fillRect(0, row.y + row.height - GAP - scrollY, width, GAP);
+    ctx.fillStyle = GRID.gap;
+    ctx.fillRect(0, row.y + row.height - 1 - scrollY, width, 1);
     if (row.type === 'group') continue;
     if (!s.touch || row.y + row.clipHeight > scrollY) {
       if (!row.track.regions.length && isUncut(row.track)) paintRender(s, row);
@@ -110,7 +99,7 @@ export function paintTimeline(s: Scene): void {
   }
   if (s.box) {
     const { x0, y0, x1, y1 } = s.box;
-    ctx.fillStyle = '#b9a5f018';
+    ctx.fillStyle = '#4da3ff18';
     ctx.strokeStyle = INK.lamp;
     ctx.lineWidth = 1;
     ctx.fillRect(x0 - scrollX, y0 - scrollY, x1 - x0, y1 - y0);
@@ -302,7 +291,7 @@ function paintFades({ ctx, pps }: Scene, r: Region, left: number, right: number,
     const w = reach * pps;
     const y = (level: number) => top + height * (1 - level);
     if (w >= 1) {
-      ctx.fillStyle = '#171412a0';
+      ctx.fillStyle = '#0f1112a0';
       ctx.beginPath();
       ctx.moveTo(x, top); ctx.lineTo(x + w * dir, top); ctx.lineTo(x + w * dir, y(high)); ctx.lineTo(x, y(low));
       ctx.fill();
@@ -347,17 +336,17 @@ function paintTakes(s: Scene, row: TrackRow, comp: Comp): void {
   const h = row.takeHeight;
   comp.takes.forEach((take, i) => {
     const y = row.y + row.takesTop + i * h - scrollY;
-    ctx.fillStyle = i % 2 ? '#1b1715' : '#1e1a17';
+    ctx.fillStyle = i % 2 ? '#131517' : '#141718';
     ctx.fillRect(0, y, width, h - 1);
     const wave: Wave = { start: take.from, duration: take.to - take.from, offset: 0, loopLength: 0, gain: 1, fadeIn: 0, fadeOut: 0, playbackRate, reversed, assetId: take.assetId };
-    ctx.fillStyle = mix('#7a7067', INK.bg, 0.4);
+    ctx.fillStyle = mix('#67707a', INK.bg, 0.4);
     paintWave(s, wave, y + 4, h - 9);
     for (const r of comp.clips) {
       if (originalId(s.project, r.assetId) !== take.assetId) continue;
       const left = Math.max(0, r.start * pps - scrollX);
       const right = Math.min(width, regionEnd(r) * pps - scrollX);
       if (right <= left) continue;
-      const color = r.muted ? '#7a7067' : row.track.color;
+      const color = r.muted ? '#67707a' : row.track.color;
       ctx.save();
       ctx.beginPath();
       ctx.rect(left, y + 1, Math.max(1, right - left), h - 3);
@@ -385,10 +374,10 @@ function paintLane(s: Scene, row: TrackRow, info: LaneInfo): void {
   const points = row.track.automation[info.key] ?? [];
   const line = straightPoints(info.key, points);
   const y0 = row.y - scrollY;
-  ctx.fillStyle = '#1b1715';
+  ctx.fillStyle = '#131517';
   ctx.fillRect(0, y0 + row.clipHeight, width, LANE_HEIGHT - 1);
   const y = (v: number) => y0 + laneY(row, info, v);
-  ctx.strokeStyle = points.length ? row.track.color : '#6b6057';
+  ctx.strokeStyle = points.length ? row.track.color : '#57606b';
   ctx.lineWidth = 1.5;
   ctx.setLineDash(points.length ? [] : [4, 4]);
   ctx.beginPath();

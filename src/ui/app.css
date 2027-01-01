@@ -4,18 +4,17 @@ html[data-openlabanda][data-side][data-keyboard] .home:has(.home-search input:fo
   grid-template-rows: 0 minmax(0, 1fr) 0;
   .home-head, .home-foot { visibility: hidden; }
 }
-.studio { display: grid; grid-template-rows: var(--topbar) minmax(0, 1fr) auto var(--bottom); height: 100%; }
+.studio { display: grid; grid-template-rows: var(--topbar) minmax(0, 1fr) auto; height: 100%; }
 html:not([data-size='phone']) .studio {
   > .studio-main { grid-row: 2; }
   > .dock { grid-row: 3; }
-  > .bottom { grid-area: 4 / 1 / 5 / -1; }
 }
 .studio-main { display: grid; grid-template: 40px auto minmax(0, 1fr) / var(--heads) minmax(0, 1fr); min-height: 0; }
 .studio-main > .tools { grid-area: 1 / 1; }
 .studio-main > .heads { grid-area: 3 / 1; }
 /* The same rows as the column of tracks, so a row put above the tracks moves the lanes down with them. */
 .studio-main > .tl { grid-area: 1 / 2 / 4 / 3; grid-template-rows: subgrid; }
-.app-drop { position: fixed; inset: 8px; z-index: 20; display: grid; place-items: center; border: 2px dashed var(--lamp); border-radius: 8px; background: #171412c0; pointer-events: none; font: 300 28px var(--display); }
+.app-drop { position: fixed; inset: 8px; z-index: 20; display: grid; place-items: center; border: 2px dashed var(--lamp); border-radius: 8px; background: #0f1112c0; pointer-events: none; font: 300 28px var(--display); }
 /* Over the ruler and the clips. --on is the colour of the track, and a new track has none yet. */
 .drop-preview { position: fixed; z-index: 5; overflow: hidden; pointer-events: none; }
 .drop-preview > div { position: absolute; inset: 0; overflow: hidden; }
@@ -27,8 +26,8 @@ html:not([data-size='phone']) .studio {
 .drop-ghost > span > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The name of the sound gives way first. */
 .drop-ghost b { flex-shrink: 1000; }
-.app-busy { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #0c0a09b8; }
-.app-busy > div { width: min(380px, 80vw); padding: 24px; background: var(--panel); border: 1px solid #4a423b; border-radius: 8px; font-size: 15px; }
+.app-busy { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #090a0cb8; }
+.app-busy > div { width: min(380px, 80vw); padding: 24px; background: var(--panel); border: 1px solid #343a40; border-radius: 8px; font-size: 15px; }
 .app-busy p { margin-bottom: 12px; }
 .app-busy.receiving { background: var(--bg); }
 .app-busy.receiving > div { width: min(560px, 88vw); padding: 0; background: none; border: 0; }
@@ -36,7 +35,7 @@ html:not([data-size='phone']) .studio {
 .app-busy.receiving .dim { margin: 16px 0 20px; }
 .toasts:popover-open { display: flex; }
 .toasts { position: fixed; inset: auto auto 24px 50%; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; transform: translateX(-50%); flex-direction: column; gap: 8px; width: max-content; max-width: min(720px, calc(100vw - 32px)); }
-.toast { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; background: var(--raised); border: 1px solid #5a5048; border-radius: 4px; font-size: 14px; }
+.toast { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; background: var(--raised); border: 1px solid #48505a; border-radius: 4px; font-size: 14px; }
 .toast.error { border-left: 4px solid var(--rec); }
 .toast > span { flex: 1; }
 .toast .ctl-progress { flex: 0 0 80px; }

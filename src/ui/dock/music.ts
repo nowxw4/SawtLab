@@ -49,6 +49,14 @@ const MAJOR = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F#', 'G', 'A♭', 'A', 'B♭
 const MINOR = ['C', 'C#', 'D', 'E♭', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B♭', 'B'];
 export const tonics = (scale: string | null) => scale?.includes('minor') ? MINOR : MAJOR;
 
+const SHARPS = [0, 2, 4, 6, 7, 9, 11];
+/** All twelve notes as they are written in this key: G# in E major, A♭ in E flat major. */
+export function notesIn(tonic: number, scale: string | null): readonly string[] {
+  // A minor key has the signs of the major key three steps up.
+  const major = mod12(tonic + (scale?.includes('minor') ? 3 : 0));
+  return SHARPS.includes(major) ? NOTE_NAMES : ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+}
+
 export function keyName(key: string): string {
   const found = parseKey(key);
   return found ? tonics(found.scale)[found.tonic]! + (found.scale === 'minor' ? 'm' : '') : key;

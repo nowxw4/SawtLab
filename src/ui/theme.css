@@ -1,20 +1,20 @@
 :root {
-  --bg: #171412;
-  --panel: #211d1a;
-  --raised: #2c2723;
-  --line: #3a342f;
-  --text: #f3eadb;
-  --dim: #b0a493;
-  --lamp: #b9a5f0;
-  --rec: #ff5a45;
+  --bg: #0f1112;
+  --panel: #16191b;
+  --raised: #22272c;
+  --line: #2e343a;
+  --text: #f7f8f9;
+  --dim: #98a1ab;
+  --lamp: #4da3ff;
+  --rec: #ff4a38;
   --ok: #9db55c;
-  --ink: #171412;
-  --heads: 280px;
+  --ink: #0f1112;
+  --heads: 290px;
   /* Two rows of 44, and the line below them. */
   --topbar: 89px;
-  --bottom: 44px;
-  --ui: 'Barlow Semi Condensed', system-ui, sans-serif;
-  --display: 'Jost Variable', 'Barlow Semi Condensed', system-ui, sans-serif;
+  --accent: var(--text);
+  --ui: 'Montserrat Variable', system-ui, sans-serif;
+  --display: 'Montserrat Variable', system-ui, sans-serif;
   color-scheme: dark;
   accent-color: var(--lamp);
 }
@@ -29,14 +29,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
 h1, h2, h3, p { margin: 0; }
-h2 { font: 300 24px/1.2 var(--display); }
+h2 { font: 600 20px/1.2 var(--display); }
 h3 { font-size: 13px; font-weight: 600; }
 a { color: var(--text); }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--lamp); outline-offset: 1px; }
 ::selection { background: var(--lamp); color: var(--ink); }
 
-* { scrollbar-width: thin; scrollbar-color: #574e46 transparent; }
+* { scrollbar-width: thin; scrollbar-color: #3d444b transparent; }
 
 .num { font-variant-numeric: tabular-nums; }
 .dim { color: var(--dim); }
@@ -49,7 +49,14 @@ a { color: var(--text); }
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
-.mark { flex: none; fill: var(--lamp); }
-.mark:not(.busy) path:nth-child(2) { fill: var(--text); }
-.mark.busy path { animation: mark-busy 1.5s steps(1) infinite; }
-@keyframes mark-busy { 0% { fill: var(--text); } 20% { fill: var(--lamp); } }
+.mark { flex: none; }
+.mark-tile { fill: #ffb020; }
+.mark.red .mark-tile { fill: var(--rec); }
+.mark path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
+.mark-dot { fill: var(--ink); }
+.mark.busy .mark-dot { animation: mark-busy .5s ease-in-out infinite alternate; }
+.mark.busy .mark-dot:last-child { animation-delay: -.5s; }
+@keyframes mark-busy { to { transform: translateY(-9px); } }
+.mark-live { display: flex; }
+.wordmark { flex: none; fill: none; stroke: currentColor; stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; }
+.logo { display: flex; align-items: center; gap: .3em; }

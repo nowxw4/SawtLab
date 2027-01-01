@@ -1,25 +1,18 @@
-/** The bar at the bottom, and the panel it opens under the timeline. On phones the tabs belong to the panel itself. */
+/** The panel under the timeline, with its tabs. On computers its head stays when the panel is closed. */
 import { useRef } from 'react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { clamp } from '../model/ops.ts';
-import { useStudio } from '../model/store.ts';
 import type { TrackKind } from '../model/types.ts';
-import { run } from './actions.ts';
 import { IconButton, Tooltip } from './controls.tsx';
 import { InputColumn } from './dialogs/InputDialog.tsx';
 import { Dock } from './dock/Dock.tsx';
 import { useFxBus } from './dock/fxBus.ts';
 import { useDockTrack } from './dock/shared.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { showKeys } from './keys.ts';
-import { toggleLooper, useLooper } from './looper/state.ts';
 import { Mixer, TrackLevel } from './Mixer.tsx';
-import { hasNewText, toggleNotes, useNotes } from './notes.ts';
 import { TrackSheet } from './phone/TrackSheet.tsx';
-import { openers } from './shortcuts.ts';
 import { KIND_ICON } from './TrackHeads.tsx';
-import { toggleSounds, useSounds } from './sounds/state.ts';
 import { type DockTab, showDock, useView } from './view.ts';
 import './dockframe.css';
 
@@ -30,13 +23,13 @@ const PHONE_TABS: Tab[] = [
 ];
 /** What makes the sound of each kind of track. */
 const SOUND: Record<TrackKind, Omit<Tab, 'id'>> = {
-  audio: { label: 'Tuning', icon: 'mic', tip: 'The input and tuning of this track' },
+  audio: { label: 'Tune', icon: 'mic', tip: 'The input and tuning of this track' },
   instrument: { label: 'Instrument', icon: 'keys', tip: 'Choose the instrument of this track' },
   drums: { label: 'Drum kit', icon: 'drums', tip: 'Choose the drum kit of this track' },
 };
 const tabsOf = (kind: TrackKind): Tab[] => [
-  { id: 'sound', ...SOUND[kind] }, { id: 'effects', label: 'Effects', icon: 'effects', tip: 'The effects of this track' },
-  { id: 'clip', label: 'Editor', icon: 'pencil', tip: 'Edit the selected clip' }, { id: 'mixer', label: 'Mixer', icon: 'mixer', tip: 'Every track side by side' },
+  { id: 'effects', label: 'Effects', icon: 'effects', tip: 'The effects of this track' }, { id: 'sound', ...SOUND[kind] },
+  { id: 'clip', label: 'Edit', icon: 'pencil', tip: 'Edit the selected clip' }, { id: 'mixer', label: 'Mixer', icon: 'mixer', tip: 'Every track side by side' },
 ];
 const MIN = 160;
 const most = () => Math.max(MIN, innerHeight - 300);
@@ -73,30 +66,6 @@ function Tabs({ tabs, label, disabled = () => false }: { tabs: Tab[]; label: str
         return t.tip ? <Tooltip key={t.id} text={disabled(t.id) ? 'Select a track first' : t.tip}>{button}</Tooltip> : button;
       })}
     </div>
-  );
-}
-
-/** Along the bottom of the window: the panels of the selected track, then what belongs to the whole song. */
-export function BottomBar() {
-  const track = useDockTrack();
-  const bus = useFxBus();
-  const notes = useNotes((s) => s.open);
-  const seen = useNotes((s) => s.seen);
-  const sounds = useSounds((s) => s.open);
-  const looper = useLooper((s) => s.open);
-  const news = useStudio((s) => hasNewText(s.project, seen));
-  const nothing = (tab: DockTab) => tab !== 'mixer' && !track && !(tab === 'effects' && bus);
-  return (
-    <footer className="bottom" aria-label="Panels">
-      <Tabs label="Panels" tabs={tabsOf(track?.kind ?? 'audio')} disabled={nothing} />
-      <div className="bottom-end">
-        <Tooltip text="Lyrics and notes" shortcut="Shift+N"><button type="button" className={news ? 'bar-dot' : ''} aria-label={`Lyrics and notes${news ? '. The import brought some' : ''}`} aria-pressed={notes} onClick={toggleNotes}><Icon name="file" size={16} />Lyrics and notes</button></Tooltip>
-        <Tooltip text="Loops and single sounds" shortcut="L"><button type="button" aria-pressed={sounds} onClick={toggleSounds}><Icon name="note" size={16} />Sounds</button></Tooltip>
-        <Tooltip text="Start and stop loops in time"><button type="button" aria-pressed={looper} onClick={toggleLooper}><Icon name="loop" size={16} />Looper</button></Tooltip>
-        <Tooltip text="Play a part of the song slower, round and round"><button type="button" aria-haspopup="dialog" onClick={() => run(import('./practice/PracticeDialog.tsx').then((p) => p.openPractice()))}><Icon name="metronome" size={16} />Practice</button></Tooltip>
-        <Tooltip text="Keyboard shortcuts" shortcut={showKeys('Ctrl+/')}><button type="button" onClick={() => openers.shortcuts()}><Icon name="info" size={16} />Shortcuts</button></Tooltip>
-      </div>
-    </footer>
   );
 }
 
@@ -148,7 +117,7 @@ export function DockFrame() {
   const { shown, phone, open, height } = useView(useShallow((v) => ({ shown: v.dockTab, phone: v.size === 'phone', open: v.dockOpen, height: v.dockHeight })));
   // The window may have grown since.
   const tab = shown === 'track' && !phone ? 'clip' : shown;
-  if (!phone) return open ? <Panel tab={tab} height={height} /> : null;
+  if (!phone) return <Panel tab={tab} height={height} open={open} />;
   return (
     <section className={`dock${open ? full ? ' open full' : ' open' : ''}`} aria-label="Dock">
       <div className="dock-bar">
@@ -165,16 +134,17 @@ export function DockFrame() {
   );
 }
 
-function Panel({ tab, height }: { tab: DockTab; height: number }) {
+function Panel({ tab, height, open }: { tab: DockTab; height: number; open: boolean }) {
   const track = useDockTrack();
   const bus = useFxBus();
   const drag = useRef<{ y: number; height: number } | null>(null);
   const resize = (to: number) => useView.setState({ dockHeight: clamp(to, MIN, most()) });
   const own = tab === 'mixer' || (tab === 'effects' && bus) ? null : track;
+  const nothing = (t: DockTab) => t !== 'mixer' && !track && !(t === 'effects' && bus);
   const { label, icon } = tabsOf(track?.kind ?? 'audio').find((t) => t.id === tab)!;
   return (
-    <section className="dock open" aria-label="Dock">
-      <div
+    <section className={open ? 'dock open' : 'dock'} aria-label="Dock">
+      {open && <div
         className="dock-resize" role="separator" aria-orientation="horizontal" aria-label="Dock height" tabIndex={0}
         aria-valuenow={Math.round(height)} aria-valuemin={MIN} aria-valuemax={most()}
         onPointerDown={(e: PointerEvent<HTMLElement>) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, height }; }}
@@ -184,20 +154,20 @@ function Panel({ tab, height }: { tab: DockTab; height: number }) {
           const by = e.key === 'ArrowUp' ? 20 : e.key === 'ArrowDown' ? -20 : 0;
           if (by) { e.preventDefault(); resize(height + by); }
         }}
-      />
+      />}
       <header className="dock-head">
-        <IconButton small icon="close" label="Close the dock" onClick={close} />
         <span style={own ? { color: own.color } : undefined}><Icon name={own ? KIND_ICON[own.kind] : icon} size={16} /></span>
         <h3>{own ? own.name : tab === 'effects' && bus ? bus.name : label}</h3>
-        {own && <span className="dim">{label}</span>}
+        <Tabs label="Panels" tabs={tabsOf(track?.kind ?? 'audio')} disabled={nothing} />
+        <IconButton icon="chevron" className={open ? 'dock-toggle' : 'dock-toggle dock-up'} label={open ? 'Close the dock' : 'Open the dock'} disabled={!open && nothing(tab)} onClick={() => (open ? close() : showDock(tab))} />
       </header>
-      <div className="dock-body" style={{ height }}>
+      {open && <div className="dock-body" style={{ height, ...(own && { '--track': own.color }) } as CSSProperties}>
         {tab === 'sound' && own?.kind === 'audio' && <InputColumn key={own.id} trackId={own.id} />}
         <div id="dock-panel" className="dock-panel" role="tabpanel" aria-labelledby={`dock-tab-${tab}`}>
           {tab === 'mixer' ? <Mixer /> : tab !== 'track' && <Dock tab={tab} onTab={showDock} />}
         </div>
         {own && <section className="dock-side" aria-label={`Level of ${own.name}`}><TrackLevel track={own} /></section>}
-      </div>
+      </div>}
     </section>
   );
 }

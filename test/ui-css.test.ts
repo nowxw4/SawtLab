@@ -110,7 +110,7 @@ const phoneStyle = (file: string, element: string) => situations(rulesOf(read(fi
 
 it('the phone sheet fills and dims the window while the controls stay at the bottom', () => {
   const phone = (el: string) => phoneStyle('phone/phone.css', el);
-  expect(phone('.phone-sheet')).toMatchObject({ position: 'fixed', inset: '0 !important', width: 'auto', height: 'auto', background: '#0c0a0959' });
+  expect(phone('.phone-sheet')).toMatchObject({ position: 'fixed', inset: '0 !important', width: 'auto', height: 'auto', background: '#090a0c59' });
   for (const panel of ['.dock-pop', '.ctl-menu']) expect(phone(panel).inset).toBe('auto 0 var(--keyboard, 0px) !important');
 });
 

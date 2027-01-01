@@ -1,12 +1,23 @@
-.new-track { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 8px; }
-.new-track button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 120px; padding: 14px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; text-align: left; font-size: 13px; }
-.new-track button:hover { border-color: #5a5048; background: #342e29; }
-.new-track svg { margin-bottom: 6px; color: var(--dim); }
-.new-track button:hover svg, .new-track button:focus-visible svg { color: var(--lamp); }
-.new-track strong { font-size: 15px; font-weight: 600; }
-/* One below the other, each a line high enough for a finger, so all of them fit without scrolling far. */
-html[data-size='phone'] .new-track {
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px;
-  button { display: grid; grid-template-columns: 24px 1fr; gap: 0 12px; align-items: center; min-height: 56px; padding: 8px 12px; }
-  svg { grid-row: 1 / 3; margin: 0; }
+/* One below the other: a tile in the color of its kind, the name, and what it is for. */
+.new-track { display: flex; flex-direction: column; gap: 2px; }
+.new-track button {
+  position: relative; display: grid; grid-template-columns: 36px auto 1fr; gap: 1px 12px; align-items: center; justify-items: start; width: 100%; padding: 7px 10px;
+  background: none; border: 0; border-radius: 9px; text-align: left; font-size: 12px;
 }
+.new-track button:hover, .new-track button:focus-visible { background: #2c3237; }
+.new-track-tile { grid-row: 1 / 3; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 5px; color: #fff; }
+.new-track strong { grid-column: 2; align-self: end; font-size: 14px; font-weight: 600; }
+.new-track-notes { align-self: end; margin-left: -4px; padding: 1px 5px; background: #262b30; border-radius: 4px; font-size: 10px; font-weight: 600; }
+.new-track .dim { grid-column: 2 / 4; align-self: start; }
+/* What isn't a kind of track of its own stands apart, without a color. */
+.new-track .new-track-more .new-track-tile { background: #22272c; color: var(--text); }
+.new-track button:not(.new-track-more) + .new-track-more { margin-top: 9px; }
+.new-track button:not(.new-track-more) + .new-track-more::before { content: ''; position: absolute; left: 10px; right: 10px; top: -5px; border-top: 1px solid #262b2f; }
+
+.new-track-drop { position: fixed; inset: auto; margin: 0; width: 320px; padding: 6px; overflow: auto; background: #0f1214; color: var(--text); border: 1px solid #343a40; border-radius: 14px; box-shadow: 0 10px 30px #000a; }
+.new-track-drop h3 { padding: 10px 10px 8px; font-size: 17px; font-weight: 600; }
+.tools-add > svg { transition: transform .12s; }
+.tools-add.open > svg { transform: rotate(45deg); }
+
+/* Each a line high enough for a finger. */
+html[data-size='phone'] .new-track button { min-height: 52px; }

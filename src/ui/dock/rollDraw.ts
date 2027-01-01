@@ -79,7 +79,7 @@ export function notesIn(s: Scene, box: { x0: number; y0: number; x1: number; y1:
   return s.clip.notes.filter((n) => pitches.has(n.pitch) && n.start < t1 && n.start + n.duration > t0);
 }
 
-const tokens = { bg: '#171412', panel: '#211d1a', raised: '#2c2723', line: '#3a342f', text: '#f3eadb', dim: '#b0a493', lamp: '#b9a5f0' };
+const tokens = { bg: '#0f1112', panel: '#16191b', raised: '#22272c', line: '#2e343a', text: '#f7f8f9', dim: '#98a1ab', lamp: '#4da3ff' };
 
 export function drawRoll(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { width, height, rowHeight: rh, clip } = s;
@@ -98,10 +98,10 @@ export function drawRoll(ctx: CanvasRenderingContext2D, s: Scene): void {
     const pitch = s.rows[i]!;
     const y = rowY(s, i);
     const lit = s.scale ? inScale(pitch, s.scale.tonic, s.scale.steps) : !isBlackKey(pitch);
-    ctx.fillStyle = lit ? '#231f1b' : tokens.bg;
+    ctx.fillStyle = lit ? '#191c1e' : tokens.bg;
     ctx.fillRect(KEYS, y, width, rh);
-    if (s.scale && ((pitch - s.scale.tonic) % 12 + 12) % 12 === 0) { ctx.fillStyle = '#332c25'; ctx.fillRect(KEYS, y, width, rh); }
-    ctx.fillStyle = pitch % 12 === 0 && s.rows.length === 128 ? '#4a423b' : '#1c1815';
+    if (s.scale && ((pitch - s.scale.tonic) % 12 + 12) % 12 === 0) { ctx.fillStyle = '#22272c'; ctx.fillRect(KEYS, y, width, rh); }
+    ctx.fillStyle = pitch % 12 === 0 && s.rows.length === 128 ? '#343a40' : '#131517';
     ctx.fillRect(KEYS, Math.round(y + rh) - 1, width, 1);
   }
   ctx.restore();
@@ -134,7 +134,7 @@ export function drawRoll(ctx: CanvasRenderingContext2D, s: Scene): void {
   if (s.velocityLane) drawVelocities(ctx, s, origin, bottom);
   if (s.marquee) {
     const { x0, y0, x1, y1 } = s.marquee;
-    ctx.fillStyle = '#b9a5f022';
+    ctx.fillStyle = '#4da3ff22';
     ctx.strokeStyle = tokens.lamp;
     ctx.lineWidth = 1;
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -146,7 +146,7 @@ export function drawRoll(ctx: CanvasRenderingContext2D, s: Scene): void {
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, s: Scene, bottom: number): void {
-  const colors = { bar: '#5a5048', beat: tokens.line, fine: '#2b2622' };
+  const colors = { bar: '#48505a', beat: tokens.line, fine: '#202427' };
   for (const l of gridLines(s.project, Math.max(0, xToTime(s, KEYS)), xToTime(s, s.width), s.pps, s.grid)) {
     ctx.fillStyle = colors[l.level];
     ctx.fillRect(Math.round(timeToX(s, l.time)), RULER, 1, bottom - RULER);
@@ -158,7 +158,7 @@ function shadeOutside(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { clip } = s;
   const a = timeToX(s, clip.start);
   const b = timeToX(s, regionEnd(clip));
-  ctx.fillStyle = '#0c0a09a0';
+  ctx.fillStyle = '#090a0ca0';
   if (a > KEYS) ctx.fillRect(KEYS, RULER, a - KEYS, s.height);
   if (b < s.width) ctx.fillRect(b, RULER, s.width - b, s.height);
   ctx.fillStyle = tokens.dim;
@@ -196,7 +196,7 @@ function drawNote(
   if (!repeat && w > 28 && h >= 11) {
     ctx.globalAlpha = 1;
     ctx.fillStyle = tokens.bg;
-    ctx.font = "500 11px 'Barlow Semi Condensed', sans-serif";
+    ctx.font = "500 11px 'Montserrat Variable', sans-serif";
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillText(noteName(n.pitch), Math.max(x0, KEYS) + 4, y + h / 2 + 0.5);
@@ -232,7 +232,7 @@ function drawRuler(ctx: CanvasRenderingContext2D, s: Scene): void {
   ctx.fillRect(0, RULER - 1, s.width, 1);
   const bar = barLength(s.project);
   const stride = barStride(s.project, s.pps);
-  ctx.font = "500 12px 'Barlow Semi Condensed', sans-serif";
+  ctx.font = "500 12px 'Montserrat Variable', sans-serif";
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.save();
@@ -241,7 +241,7 @@ function drawRuler(ctx: CanvasRenderingContext2D, s: Scene): void {
   ctx.clip();
   for (let b = Math.max(0, Math.floor(xToTime(s, KEYS) / bar / stride) * stride); b * bar <= xToTime(s, s.width); b += stride) {
     const x = timeToX(s, b * bar);
-    ctx.fillStyle = '#5a5048';
+    ctx.fillStyle = '#48505a';
     ctx.fillRect(Math.round(x), 4, 1, RULER - 5);
     ctx.fillStyle = tokens.dim;
     ctx.fillText(String(b + 1), x + 5, RULER / 2);
@@ -259,13 +259,13 @@ function drawKeys(ctx: CanvasRenderingContext2D, s: Scene, first: number, last: 
     const pitch = s.rows[i]!;
     const y = rowY(s, i);
     const black = !s.names && isBlackKey(pitch);
-    ctx.fillStyle = s.pressed === pitch ? tokens.lamp : s.names ? tokens.raised : black ? '#14110f' : '#d8cebd';
+    ctx.fillStyle = s.pressed === pitch ? tokens.lamp : s.names ? tokens.raised : black ? '#0f1114' : '#c2cad3';
     ctx.fillRect(0, y, KEYS, s.rowHeight);
-    ctx.fillStyle = s.names ? tokens.line : '#8d8272';
+    ctx.fillStyle = s.names ? tokens.line : '#727e8d';
     ctx.fillRect(0, Math.round(y + s.rowHeight) - 1, KEYS, 1);
     const label = s.names ? s.names.get(pitch) ?? noteName(pitch) : pitch % 12 === 0 || s.rows.length < 128 ? noteName(pitch) : '';
     if (!label || s.rowHeight < 9) continue;
-    ctx.font = `500 ${Math.min(12, s.rowHeight)}px 'Barlow Semi Condensed', sans-serif`;
+    ctx.font = `500 ${Math.min(12, s.rowHeight)}px 'Montserrat Variable', sans-serif`;
     ctx.textAlign = s.names ? 'left' : 'right';
     ctx.fillStyle = s.pressed === pitch || (!s.names && !black) ? tokens.bg : tokens.text;
     ctx.fillText(label, s.names ? 6 : KEYS - 6, y + s.rowHeight / 2 + 0.5, KEYS - 10);
@@ -276,7 +276,7 @@ function drawKeys(ctx: CanvasRenderingContext2D, s: Scene, first: number, last: 
   if (s.velocityLane) {
     ctx.fillRect(0, bottom, KEYS, VELOCITY);
     ctx.fillStyle = tokens.dim;
-    ctx.font = "400 12px 'Barlow Semi Condensed', sans-serif";
+    ctx.font = "400 12px 'Montserrat Variable', sans-serif";
     ctx.textAlign = 'left';
     ctx.fillText('Velocity', 6, bottom + 14);
   }

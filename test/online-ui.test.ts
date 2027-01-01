@@ -456,9 +456,9 @@ it('outlines what someone else has chosen, with their name once', () => {
   const who = { person: 'b0', name: 'Ben', color: '#ffffff', trackId: two.id, regionIds: p.tracks[1]!.regions.map((r) => r.id), playhead: 0, playing: false, recording: false };
   const draw = (size: 'wide' | 'phone', heads: boolean, rowScale = 1) => outlines(p, { pps: 100, rowScale, automation: false, size }, [who], () => '#f2b84b', heads);
   expect(draw('wide', false)).toEqual([
-    { left: 100, top: 77, width: 200, height: 72, color: '#f2b84b', name: 'Ben' }, { left: 400, top: 77, width: 100, height: 72, color: '#f2b84b', name: '' },
+    { left: 100, top: 90, width: 200, height: 88, color: '#f2b84b', name: 'Ben' }, { left: 400, top: 90, width: 100, height: 88, color: '#f2b84b', name: '' },
   ]);
-  expect(draw('wide', true)).toEqual([{ left: 0, top: 77, width: 0, height: 72, color: '#f2b84b', name: 'Ben' }]);
+  expect(draw('wide', true)).toEqual([{ left: 0, top: 90, width: 0, height: 88, color: '#f2b84b', name: 'Ben' }]);
   expect(draw('wide', true, 0.5)[0]!.name).toBe('');
   expect(draw('phone', false)).toHaveLength(3);
 });

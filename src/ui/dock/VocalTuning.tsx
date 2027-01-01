@@ -1,15 +1,20 @@
 /** Vocal tuning of an audio track: its character, how firmly the voice is pulled, and which notes it is pulled to. */
 import { useEffect, useRef, useState } from 'react';
+import { create } from 'zustand';
 import { findKey } from '../../analysis/index.ts';
 import type { AudioRegion, AutoPitch, Track, TuningVoice } from '../../model/types.ts';
 import { useStudio } from '../../model/store.ts';
 import { CHARACTER_GROUPS, type Character, type CharacterGroup, characters, withCharacter, withoutCharacter } from '../../effects/characters.ts';
 import { clipSamples } from '../clip-work.ts';
 import { formatPan, formatPercent } from '../format.ts';
-import { Button, Knob, Select, Switch } from '../controls.tsx';
+import { Button, Fader, IconButton, Knob, Select, Switch } from '../controls.tsx';
 import { messageOf } from '../toast.ts';
-import { SCALES, isBlackKey, keyName, parseKey, scaleById, scaleName, tonics } from './music.ts';
+import { SCALES, keyName, notesIn, parseKey, scaleById, scaleName, tonics } from './music.ts';
 import { Choice, changeTrack, endGesture } from './shared.tsx';
+import { CharacterDrawing, TuneDial, TuneKeys } from './TuneDial.tsx';
+
+/** The drawer with the finer settings stays as it was while you go from track to track. */
+export const useTuneDrawer = create<{ open: boolean }>(() => ({ open: false }));
 
 /** Tuning for a song's key; every note is allowed while the key is unknown, so nothing is pulled far off. */
 export function tuningFor(key: string | null): AutoPitch {
@@ -28,7 +33,7 @@ export function toggleScaleNote(tuning: AutoPitch, note: number): AutoPitch {
 type Way = NonNullable<AutoPitch['way']>;
 const WAYS: { value: Way; label: string; about: string }[] = [
   { value: 'natural', label: 'Natural', about: 'Eases each note onto the nearest one in the scale. At full strength it jumps there.' },
-  { value: 'tight', label: 'Tight', about: 'Moves almost at once and holds the note firmly, the well-known hard-tuned sound.' },
+  { value: 'tight', label: 'Hard', about: 'Moves almost at once and holds the note firmly, the well-known hard-tuned sound.' },
   { value: 'gentle', label: 'Gentle', about: 'Only corrects notes that are clearly off, and leaves slides and small bends as you sang them.' },
 ];
 const HOW_FIRM: [below: number, word: string][] = [[0.01, 'Hardly at all'], [0.3, 'Light'], [0.6, 'Medium'], [0.85, 'Firm'], [Infinity, 'As firm as it gets']];
@@ -78,6 +83,7 @@ export function VocalTuning({ track }: { track: Track }) {
   const change = (label: string, run: (a: AutoPitch) => AutoPitch, drag?: string) => (
     changeTrack(label, track.id, (t) => ({ ...t, autoPitch: run(t.autoPitch ?? tuningFor(key)) }), drag && `tuning-${drag}-${track.id}`)
   );
+  const drawer = useTuneDrawer((s) => s.open);
   const way = WAYS.find((w) => w.value === tuning.way) ?? WAYS[0]!;
   const voices = tuning.voices ?? [];
   const setVoice = (label: string, i: number, to: Partial<TuningVoice> | null, drag?: string) => change(label, (a) => {
@@ -124,98 +130,94 @@ export function VocalTuning({ track }: { track: Track }) {
   const named = scaleName(tuning.scale);
   const names = tonics(named);
   return (
-    <div className="dock-tuning">
-      <section className="dock-stack dock-characters" aria-label="Character">
-        <div className="dock-row">
-          <h3>Vocal tuning</h3>
-          <Switch label={`Tune ${track.name}`} checked={on} onChange={(yes) => change(yes ? 'Turn tuning on' : 'Turn tuning off', (a) => ({ ...a, bypass: !yes }))} />
-        </div>
-        <Choice<CharacterGroup> label="Kind of character" value={group} options={CHARACTER_GROUPS.map((g) => ({ value: g, label: g }))} onChange={setGroup} />
-        <div className="dock-tiles" role="group" aria-label="Character">
-          {characters.filter((c) => c.group === group).map((c) => (
-            <button key={c.id} type="button" aria-pressed={c === chosen} title={c.about} onClick={() => choose(c)}>{c.name}</button>
-          ))}
-          <button type="button" className="none" aria-pressed={!tuning.character} title="What this track had before you chose a character" onClick={chooseNone}>None</button>
-        </div>
-        <p className="dim">{chosen ? `${chosen.name}: ${chosen.about}` : 'Your own settings, nothing added.'}</p>
-      </section>
-
-      <section className="dock-stack dock-strength" aria-label="Strength">
-        <Knob
-          size={112} midi="tuning/strength" label="Strength" value={tuning.strength} min={0} max={1} defaultValue={0.5} onCommit={endGesture}
-          format={formatPercent} onChange={(strength) => change('Change tuning strength', (a) => ({ ...a, strength }), 'strength')}
-        />
-        <strong>{HOW_FIRM.find(([below]) => tuning.strength < below)![1]}</strong>
-        <Choice label="Way of tuning" value={way.value} options={WAYS} onChange={(to) => change('Change way of tuning', (a) => ({ ...a, way: to }))} />
-        <p className="dim">{way.about}</p>
-        <Knob
-          midi="tuning/mix" label="Mix" value={tuning.mix} min={0} max={1} defaultValue={1} format={formatPercent} onCommit={endGesture}
-          onChange={(mix) => change('Change tuning mix', (a) => ({ ...a, mix }), 'mix')}
-        />
-      </section>
-
-      <section className="dock-stack" aria-label="Notes to tune to">
-        <div className="dock-row">
-          <Select label="Key" value={String(tuning.tonic)} options={names.map((label, i) => ({ value: String(i), label }))} onChange={(v) => change('Change tuning key', (a) => ({ ...a, tonic: Number(v) }))} />
-          <Select
-            label="Scale" value={named ?? 'custom'} options={[...SCALES.map((s) => ({ value: s.id as string, label: s.name })), ...(named ? [] : [{ value: 'custom', label: 'Your own' }])]}
-            onChange={(id) => { if (id !== 'custom') change('Change tuning scale', (a) => ({ ...a, scale: [...scaleById(id)] })); }}
-          />
-        </div>
-        <div className="dock-scale" role="group" aria-label="Notes to tune to">
-          {names.map((n, i) => {
-            const root = i === tuning.tonic;
-            const used = tuning.scale.includes((i - tuning.tonic + 12) % 12);
-            return (
-              <button
-                key={n} type="button" className={`${isBlackKey(i) ? 'black' : 'white'}${root ? ' root' : ''}`} aria-pressed={used} disabled={root}
-                title={root ? `${n} is the key, so it is always used` : undefined} onClick={() => change('Change tuning notes', (a) => toggleScaleNote(a, i))}
-              >
-                {n}
-              </button>
-            );
-          })}
-        </div>
-        <div className="dock-row">
+    <div className={`dock-tuning${on ? '' : ' off'}`}>
+      <header>
+        <Switch label={<span className="sr-only">Tune {track.name}</span>} checked={on} onChange={(yes) => change(yes ? 'Turn tuning on' : 'Turn tuning off', (a) => ({ ...a, bypass: !yes }))} />
+        <h3>Correct Tune</h3>
+        <div className="tune-actions">
           <Button disabled={!hasSound || heard === 'Listening…'} title={hasSound ? 'Listens to this track and sets key and scale' : 'Record or add a clip first'} onClick={() => void listen()}>Find the key</Button>
-          <Button
-            disabled={!parseKey(key)} title={key ? undefined : 'Set the key of the song in the top bar first'}
-            onClick={() => change("Use the song's key", (a) => ({ ...a, tonic: tuningFor(key).tonic, scale: tuningFor(key).scale }))}
-          >
-            Use the song's key{key ? `, ${keyName(key)}` : ''}
-          </Button>
+          <IconButton icon="effects" className="tune-more" label={drawer ? 'Hide the finer settings' : 'Way of tuning, mix and harmonies'} aria-expanded={drawer} onClick={() => useTuneDrawer.setState({ open: !drawer })} />
         </div>
-        <p className="dim" role="status">{heard}</p>
-      </section>
+      </header>
 
-      <section className="dock-stack" aria-label="Harmonies">
-        <h3>Harmonies</h3>
-        {/* The second appears once there is a first. */}
-        {[0, 1].slice(0, voices.length + 1).map((i) => {
-          const voice = voices[i], label = `Voice ${i + 1}`;
-          const steps = voice && !INTERVALS.includes(voice.interval) ? [voice.interval, ...INTERVALS] : INTERVALS;
-          return (
-            <div key={i} className="dock-row" role="group" aria-label={`Harmony ${i + 1}`}>
-              <Select
-                label={label} value={voice ? String(voice.interval) : 'off'}
-                options={[{ value: 'off', label: 'Off' }, ...steps.map((n) => ({ value: String(n), label: intervalName(n) }))]}
-                onChange={(v) => (v === 'off' ? setVoice('Remove harmony', i, null) : setVoice(voice ? 'Change harmony' : 'Add harmony', i, { interval: Number(v) }))}
-              />
-              {voice && <>
-                <Knob
-                  label={`Level ${i + 1}`} value={voice.level} min={0} max={1} defaultValue={0.5} format={formatPercent} onCommit={endGesture}
-                  onChange={(level) => setVoice('Change harmony level', i, { level }, `voice-level-${i}`)}
-                />
-                <Knob
-                  label={`Side ${i + 1}`} value={voice.pan} min={-1} max={1} defaultValue={0} format={formatPan} onCommit={endGesture}
-                  onChange={(pan) => setVoice('Change harmony side', i, { pan }, `voice-pan-${i}`)}
-                />
-              </>}
+      <div className="tune-body">
+        <section aria-label="Character">
+          <Select<CharacterGroup> label="Category" value={group} options={CHARACTER_GROUPS.map((g) => ({ value: g, label: g }))} onChange={setGroup} />
+          <div className="dock-tiles" role="group" aria-label="Character">
+            {characters.filter((c) => c.group === group).map((c) => (
+              <button key={c.id} type="button" aria-pressed={c === chosen} title={c.about} onClick={() => choose(c)}><CharacterDrawing id={c.id} />{c.name}</button>
+            ))}
+            <button type="button" className="none" aria-pressed={!tuning.character} title="What this track had before you chose a character" onClick={chooseNone}>None</button>
+          </div>
+          <p className="dim">{chosen ? `${chosen.name}: ${chosen.about}` : 'Your own settings, nothing added.'}</p>
+        </section>
+
+        <TuneDial
+          strength={tuning.strength} word={HOW_FIRM.find(([below]) => tuning.strength < below)![1]} onCommit={endGesture}
+          onStrength={(strength) => change('Change tuning strength', (a) => ({ ...a, strength }), 'strength')}
+        />
+
+        <section aria-label="Key and scale">
+          <div className="tune-key">
+            <Select label="Key" value={String(tuning.tonic)} options={names.map((label, i) => ({ value: String(i), label }))} onChange={(v) => change('Change tuning key', (a) => ({ ...a, tonic: Number(v) }))} />
+            <Select
+              label="Scale" value={named ?? 'custom'} options={[...SCALES.map((s) => ({ value: s.id as string, label: s.name })), ...(named ? [] : [{ value: 'custom', label: 'Your own' }])]}
+              onChange={(id) => { if (id !== 'custom') change('Change tuning scale', (a) => ({ ...a, scale: [...scaleById(id)] })); }}
+            />
+          </div>
+          <TuneKeys trackId={track.id} tuning={tuning} names={notesIn(tuning.tonic, named)} onNote={(i) => change('Change tuning notes', (a) => toggleScaleNote(a, i))} />
+          {parseKey(key) && (
+            <Button onClick={() => change("Use the song's key", (a) => ({ ...a, tonic: tuningFor(key).tonic, scale: tuningFor(key).scale }))}>Use the song's key, {keyName(key!)}</Button>
+          )}
+          <p className="dim" role="status">{heard}</p>
+        </section>
+      </div>
+
+      {drawer && (
+        <div className="tune-drawer">
+          <section aria-label="Way of tuning">
+            <div className="dock-row">
+              <span className="dim" aria-hidden="true">Algorithm</span>
+              <Choice label="Way of tuning" value={way.value} options={WAYS} onChange={(to) => change('Change way of tuning', (a) => ({ ...a, way: to }))} />
             </div>
-          );
-        })}
-        <p className="dim">Other voices sing along, on notes of the scale you chose.</p>
-      </section>
+            <p className="dim">{way.about}</p>
+            <div className="dock-row">
+              <span className="dim" aria-hidden="true">Mix</span>
+              <Fader
+                showValue midi="tuning/mix" label="Mix" value={tuning.mix} min={0} max={1} defaultValue={1} format={formatPercent} onCommit={endGesture}
+                onChange={(mix) => change('Change tuning mix', (a) => ({ ...a, mix }), 'mix')}
+              />
+            </div>
+          </section>
+          <section aria-label="Harmonies" title="Other voices sing along, on notes of the scale you chose">
+            <span className="dim" aria-hidden="true">Harmonies</span>
+            {/* The second appears once there is a first. */}
+            {[0, 1].slice(0, voices.length + 1).map((i) => {
+              const voice = voices[i], label = `Voice ${i + 1}`;
+              const steps = voice && !INTERVALS.includes(voice.interval) ? [voice.interval, ...INTERVALS] : INTERVALS;
+              return (
+                <div key={i} className="dock-row" role="group" aria-label={`Harmony ${i + 1}`}>
+                  <Select
+                    label={label} value={voice ? String(voice.interval) : 'off'}
+                    options={[{ value: 'off', label: 'Off' }, ...steps.map((n) => ({ value: String(n), label: intervalName(n) }))]}
+                    onChange={(v) => (v === 'off' ? setVoice('Remove harmony', i, null) : setVoice(voice ? 'Change harmony' : 'Add harmony', i, { interval: Number(v) }))}
+                  />
+                  {voice && <>
+                    <Knob
+                      label={`Level ${i + 1}`} value={voice.level} min={0} max={1} defaultValue={0.5} format={formatPercent} onCommit={endGesture}
+                      onChange={(level) => setVoice('Change harmony level', i, { level }, `voice-level-${i}`)}
+                    />
+                    <Knob
+                      label={`Side ${i + 1}`} value={voice.pan} min={-1} max={1} defaultValue={0} format={formatPan} onCommit={endGesture}
+                      onChange={(pan) => setVoice('Change harmony side', i, { pan }, `voice-pan-${i}`)}
+                    />
+                  </>}
+                </div>
+              );
+            })}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

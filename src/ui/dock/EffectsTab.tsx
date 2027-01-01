@@ -4,15 +4,15 @@ import type { CSSProperties, PointerEvent } from 'react';
 import type { Id, Project, Track } from '../../model/types.ts';
 import { lane } from '../../model/types.ts';
 import { addEffect, editTrack, moveEffect } from '../../model/ops.ts';
-import { effects } from '../../effects/registry.ts';
-import type { EffectCategory } from '../../effects/types.ts';
 import { writeAutomation } from '../actions.ts';
 import { formatPercent, plural } from '../format.ts';
 import { Button, IconButton, Knob, openMenu } from '../controls.tsx';
+import { Icon } from '../icons.tsx';
 import { useEscape } from '../escape.ts';
 import { toast, transport, useView } from '../session.ts';
-import { type Chain, appendChain, effectName, putPoint, replaceChain, toChain, toEffect } from './chain.ts';
+import { type Chain, appendChain, putPoint, replaceChain, toChain, toEffect } from './chain.ts';
 import { EffectCard } from './EffectCard.tsx';
+import { CATEGORIES, EffectLibrary, findEffects, useLibrary } from './EffectLibrary.tsx';
 import { showBus } from './fxBus.ts';
 import { useLaneValues } from './Params.tsx';
 import { presets } from './presets.ts';
@@ -27,6 +27,7 @@ export function EffectsTab({ track, bus }: { track: Track; bus?: boolean }) {
   const phone = useView((v) => v.size === 'phone');
   const group = bus ? 'Mix' : track.kind === 'drums' ? 'Drums' : track.kind === 'instrument' ? 'Keys' : 'Vocals';
   const change = (label: string, run: (p: Project) => Project) => changeChain(label, track.id, run);
+  const library = useLibrary((s) => s.open) && !phone;
   const box = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState(2);
   const [drop, setDrop] = useState<number | null>(null);
@@ -41,10 +42,22 @@ export function EffectsTab({ track, bus }: { track: Track; bus?: boolean }) {
     return () => watch.disconnect();
   }, []);
 
+  const placed = useRef(false);
+  const add = (type: string, index?: number) => {
+    placed.current = index !== undefined && index < track.effects.length;
+    change('Add effect', (p) => addEffect(p, track.id, toEffect({ type, params: {} }), index));
+  };
+  /** How many effects stand left of the pointer; null while it isn't over the chain. */
+  const placeAt = (x: number, y: number): number | null => {
+    const view = box.current!.getBoundingClientRect();
+    if (x < view.left || x > view.right || y < view.top || y > view.bottom) return null;
+    return [...box.current!.querySelectorAll<HTMLElement>('[data-effect]')].filter((c) => { const b = c.getBoundingClientRect(); return b.left + b.width / 2 < x; }).length;
+  };
   const count = useRef(track.effects.length);
   useLayoutEffect(() => {
-    // A new effect goes last; bring it into view.
-    if (track.effects.length > count.current) box.current!.scrollTo({ left: box.current!.scrollWidth });
+    // One put between others is where the pointer is. One that goes last is brought into view.
+    if (!placed.current && track.effects.length > count.current) box.current!.scrollTo({ left: box.current!.scrollWidth });
+    placed.current = false;
     count.current = track.effects.length;
   }, [track.effects.length]);
 
@@ -55,7 +68,7 @@ export function EffectsTab({ track, bus }: { track: Track; bus?: boolean }) {
     drop?.();
     return !!drop;
   });
-  const grab = (id: Id, from: number) => (e: PointerEvent<HTMLButtonElement>) => {
+  const grab = (id: Id, from: number) => (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
@@ -89,6 +102,11 @@ export function EffectsTab({ track, bus }: { track: Track; bus?: boolean }) {
     if (mixLane?.length) edit('Change effects mix', (p) => putPoint(p, track.id, lane.fxMix, transport.position(), v), `fxMix ${track.id}`);
     else changeTrack('Change effects mix', track.id, (t) => ({ ...t, fxMix: v }), `fxMix ${track.id}`);
   };
+  const browse = () => {
+    useLibrary.setState({ open: true });
+    // It is there after the next paint.
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.fx-library input')?.focus());
+  };
   const allOff = track.effects.length > 0 && track.effects.every((e) => e.bypass);
   const none = !track.effects.length;
 
@@ -102,7 +120,8 @@ export function EffectsTab({ track, bus }: { track: Track; bus?: boolean }) {
             <span className="dock-gap" />
           </>
         )}
-        <Pop label="Add effect" icon="plus">{(close) => <EffectBrowser onPick={(type) => { change('Add effect', (p) => addEffect(p, track.id, toEffect({ type, params: {} }))); close(); }} />}</Pop>
+        {phone ? <Pop label="Add effect" icon="plus">{(close) => <EffectBrowser onPick={(type) => { add(type); close(); }} />}</Pop>
+          : <button type="button" className={`ctl-button fx-library-button${library ? ' on' : ''}`} aria-pressed={library} onClick={() => useLibrary.setState({ open: !library })}><Icon name="plus" />Effect library</button>}
         <PresetPop track={track} bus={bus} />
         <span className="dock-push" />
         {!bus && (
@@ -135,8 +154,10 @@ export function EffectsTab({ track, bus }: { track: Track; bus?: boolean }) {
           ], 'Chain')}
         />
       </div>
-      <div ref={box} className="dock-chain" style={{ '--rows': rows } as CSSProperties}>
-        {none && <p className="dock-pad dim">{bus && 'A bus is for an effect that several tracks share. Turn up its knob on each track you want in it. '}No effects on {track.name} yet. Add one, or start from a preset.</p>}
+      <div className="fx-area">
+      {library && <EffectLibrary onAdd={add} placeAt={placeAt} onOver={setDrop} />}
+      <div ref={box} className={`dock-chain${none && drop !== null ? ' over' : ''}`} style={{ '--rows': rows } as CSSProperties}>
+        {none && <p className="dock-pad dim">{bus && 'A bus is for an effect that several tracks share. Turn up its knob on each track you want in it. '}No effects on {track.name} yet. {phone ? 'Add one' : 'Press a card in the library, drag it here'}, or start from a preset.</p>}
         {phone && none && <div className="dock-wrap" role="group" aria-label={`${group} presets`}>
           {presets.filter((p) => p.group === group).slice(0, 5).map((preset) => (
             <Button key={preset.name} onClick={() => change(`Use preset ${preset.name}`, (p) => replaceChain(p, track.id, preset))}>{preset.name}</Button>
@@ -147,23 +168,16 @@ export function EffectsTab({ track, bus }: { track: Track; bus?: boolean }) {
             <EffectCard track={track} bus={bus} effect={e} index={i} onGrab={grab(e.id, i)} />
           </div>
         ))}
+        {!phone && <button type="button" className="fx-add" onClick={browse}><Icon name="plus" size={22} />Add effect</button>}
+      </div>
       </div>
     </div>
   );
 }
 
-const CATEGORIES: Record<EffectCategory, string> = {
-  dynamics: 'Dynamics', eq: 'EQ', reverb: 'Reverb', delay: 'Delay', modulation: 'Modulation', drive: 'Drive', amp: 'Amps', pitch: 'Pitch',
-  creative: 'Creative', utility: 'Utility',
-};
-
 function EffectBrowser({ onPick }: { onPick(type: string): void }) {
   const [search, setSearch] = useState('');
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = effects.filter((e) => {
-    const text = `${effectName(e.id)} ${CATEGORIES[e.category]} ${e.about}`.toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  const found = findEffects(search);
   return (
     <div className="dock-browser">
       <input className="ctl-input" type="search" aria-label="Search effects" placeholder="Search effects" autoFocus={useView.getState().size !== 'phone'} value={search} onChange={(e) => setSearch(e.target.value)} />

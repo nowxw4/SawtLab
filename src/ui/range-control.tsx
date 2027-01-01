@@ -163,12 +163,12 @@ export function Knob({ size = 36, bare, ...props }: RangeProps & { size?: number
     <div className={`ctl-knob${bare ? ' bare' : ''}`} style={{ opacity: props.disabled ? 0.45 : 1 }}>
       <div ref={ref} className="ctl-knob-dial" title={bare ? `${props.label}: ${props.format(props.value)}` : undefined} {...attributes}>
         <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true">
-          <path d={arc(0, 1, 15)} fill="none" stroke="#574e46" strokeWidth={3} strokeLinecap="round" />
+          <path d={arc(0, 1, 16)} fill="none" stroke="#3d444b" strokeWidth={2} strokeLinecap="round" />
           {Math.abs(position - middle) > 0.001 && (
-            <path d={arc(Math.min(position, middle), Math.max(position, middle), 15)} fill="none" stroke="var(--text)" strokeWidth={3} strokeLinecap="round" />
+            <path d={arc(Math.min(position, middle), Math.max(position, middle), 16)} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinecap="round" />
           )}
-          <circle cx={18} cy={18} r={10} fill="#3d3630" />
-          <path d="M18 9.500v5" stroke="var(--text)" strokeWidth={2.500} strokeLinecap="round" transform={`rotate(${angle} 18 18)`} />
+          <circle cx={18} cy={18} r={11} fill="var(--knob, var(--text))" />
+          <path d="M18 9v6" stroke="var(--ink)" strokeWidth={2.500} strokeLinecap="round" transform={`rotate(${angle} 18 18)`} />
         </svg>
       </div>
       {!bare && <ValueText open={openField}>{props.format(props.value)}</ValueText>}

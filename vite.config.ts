@@ -73,8 +73,8 @@ function progressWiki(): Plugin {
         css: read('./wiki/style.css'), js: read('./wiki/page.js'), today: new Date(),
         repo: repository.url.replace(/^git\+|\.git$/g, ''),
         fonts: [
-          font('Jost Variable', '100 900', 'jost-latin-wght-normal'),
-          ...['400', '500', '600'].map((w) => font('Barlow Semi Condensed', w, `barlow-semi-condensed-latin-${w}-normal`)),
+          // The names its own style sheet knows.
+          ...['Jost Variable', 'Barlow Semi Condensed'].map((name) => font(name, '100 900', 'montserrat-latin-wght-normal')),
         ].join('\n'),
       });
       mkdirSync(join(dir!, 'progress-wiki'), { recursive: true });

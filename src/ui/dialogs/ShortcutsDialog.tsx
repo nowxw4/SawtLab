@@ -1,3 +1,4 @@
+import { SourceLink } from '../online/bits.tsx';
 import { Dialog } from '../controls.tsx';
 import { showKeys } from '../keys.ts';
 import { SHORTCUTS } from '../shortcuts.ts';
@@ -19,7 +20,7 @@ export function ShortcutsDialog() {
           </section>
         ))}
       </div>
-      <p className="dim">OpenLabanda.Studio is free software under the GNU AGPL. <a href="./licenses.txt" target="_blank" rel="noreferrer">What it is built with, and the licences</a></p>
+      <p className="dim">SawtLab is a changed version of OpenLabanda.Studio, which is free software under the GNU AGPL. <SourceLink />. <a href="./licenses.txt" target="_blank" rel="noreferrer">What it is built with, and the licences</a></p>
     </Dialog>
   );
 }

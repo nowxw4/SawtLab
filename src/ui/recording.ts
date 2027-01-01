@@ -45,6 +45,8 @@ interface Session {
   channels: Map<Recorder, number[]>;
   stop(): void;
 }
+/** What the studio does once a sound recording is on its track. */
+export const afterTake = { run: (_: Id) => {} };
 let now: Session | null = null;
 const dropCopies = (session: Session) => { for (const { copy } of session.parts) copy?.drop(); };
 
@@ -231,6 +233,7 @@ async function keep(recording: Unkept): Promise<void> {
   }
   commit(laid, notes);
   unkept = null;
+  if (laid[0]) afterTake.run(laid[0].trackId);
   if (nothing) toastError(nothing);
 }
 

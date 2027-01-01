@@ -268,7 +268,7 @@ export function PitchBlocks({ track, clip, switcher }: { track: Track; clip: Aud
     if (on) { ctx.strokeStyle = '#b9a5f0'; ctx.lineWidth = 2; ctx.stroke(); }
     if (width > 40 && height >= 11) {
       ctx.fillStyle = '#171412';
-      ctx.font = "500 11px 'Barlow Semi Condensed', sans-serif";
+      ctx.font = "500 11px 'Montserrat Variable', sans-serif";
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       ctx.fillText(noteName(Math.round(at(b))), Math.max(x0, KEYS) + 4, y + height / 2 + 0.5);

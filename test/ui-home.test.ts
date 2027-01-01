@@ -8,7 +8,7 @@ import { encodeWav } from '../src/export/wav.ts';
 import { madeUpSong } from './fill-library.ts';
 import type { MenuItem } from '../src/ui/controls.tsx';
 
-Object.assign(globalThis, { location: { origin: '', pathname: '' } });
+Object.assign(globalThis, { location: { origin: '', pathname: '', search: '', hash: '' }, history: { state: null, pushState() {}, replaceState() {}, back() {} } });
 Object.assign(Stand.prototype, { showModal() {}, close() {} });
 /** Plays nothing, but says what it would. */
 class Sound extends EventTarget {
@@ -27,6 +27,7 @@ const exporting = await import('../src/ui/exporting.ts');
 const { Home, useHome } = await import('../src/ui/home/Home.tsx');
 const { useListening } = await import('../src/ui/home/listen.ts');
 const { arrange, entriesOf, lineOf } = await import('../src/ui/home/songs.ts');
+const { showBand, useBand } = await import('../src/ui/home/address.ts');
 const { Row } = await import('../src/ui/home/Row.tsx');
 const { openSaved, closeSong } = await import('../src/ui/song.ts');
 const { useStudio } = await import('../src/model/store.ts');
@@ -55,6 +56,7 @@ beforeEach(() => {
   vi.stubGlobal('indexedDB', openFake(new FakeDb()));
   Object.assign(db, { db: null });
   blobs.clear();
+  useBand.setState({ id: null, song: null });
   let n = 0;
   // The engine has addresses of its own, for its processors.
   const real = URL.createObjectURL.bind(URL);
@@ -104,7 +106,7 @@ it('puts songs that are here and online in one row', () => {
   expect(lineOf(all.find((e) => e.name === 'Theirs')!)).toMatch(/^Ben · .* · Online, listen only$/);
 });
 
-it('has the song worked on last on top, also when nobody hears the change, and one click opens it', async () => {
+it('has the song worked on last on top, also when nobody hears the change, and one click opens its page', async () => {
   const [mine, heard] = [song('Mine'), imported('Heard only')];
   for (const p of [heard, song('Older'), mine]) { await db.save(p); await wait(); }
   const s = await home();
@@ -115,9 +117,9 @@ it('has the song worked on last on top, also when nobody hears the change, and o
   await db.save(addTrack(heard, silent));
   const next = await home();
   expect(names(next)).toEqual(['Heard only', 'Mine', 'Older']);
-  const load = vi.spyOn(db, 'load').mockRejectedValue(new Error('enough'));
   fire(next.all('button').find((b) => attribute(b, 'className') === 'home-open')!, 'onClick');
-  await until(() => load.mock.calls).toEqual([[heard.id]]);
+  await until(() => next.text()).toContain('None yet. Save one before a big change');
+  expect([useBand.getState().song, next.text()]).toEqual([heard.id, expect.stringContaining('Heard only')]);
 });
 
 it.each(['wide', 'phone'] as const)('draws 300 stored songs soon after asking for them on %s', async (size) => {
@@ -173,7 +175,7 @@ it('has a menu for each song, also by right-click', async () => {
   await db.save(imported('Café'));
   const [host, list, s] = [show(DialogHost, {}), show(MenuHost, {}), await home()];
   const more = () => menu(s, 'More for Café');
-  expect(labels(more())).toEqual(['Open', 'Version history', 'Rename', 'Change picture', 'Duplicate', 'Save as project file', 'Download WAV', 'Download MP3', '-', 'Delete']);
+  expect(labels(more())).toEqual(['Open in Studio', 'Version history', 'Rename', 'Change picture', 'Duplicate', 'Save as project file', 'Download WAV', 'Download MP3', '-', 'Delete']);
   const click = fire(s.all('li')[0]!, 'onContextMenu', { clientX: 5, clientY: 6 });
   expect([click.prevented, !!list.get('Change picture')]).toEqual([true, true]);
   await db.setCover((await db.list())[0]!.id, 'data:image/png;base64,AA==');
@@ -277,10 +279,10 @@ it('offers the mix of every song that is here, shared or not, and gives each ent
   };
   const here = [{ id: 'a', name: 'Mine', savedAt: 1, about }];
   const mix = ['Download WAV', 'Download MP3'];
-  expect(items(here, [])).toEqual(['Open', 'Version history', 'Rename', 'Change picture', 'Remove picture', 'Duplicate', 'Save as project file', ...mix, '-', 'Delete']);
-  expect(items(here, [online])).toEqual(['Open', 'Version history', 'Duplicate', 'Save as project file', ...mix, '-', 'Stop sharing']);
-  expect(items([], [online])).toEqual(['Open', '-', 'Stop sharing']);
-  for (const folded of [true, false]) expect(items([], [{ ...online, folded }])).toEqual(['Open', '-', 'Delete']);
+  expect(items(here, [])).toEqual(['Open in Studio', 'Version history', 'Rename', 'Change picture', 'Remove picture', 'Duplicate', 'Save as project file', ...mix, '-', 'Delete']);
+  expect(items(here, [online])).toEqual(['Open in Studio', 'Version history', 'Duplicate', 'Save as project file', ...mix, '-', 'Stop sharing']);
+  expect(items([], [online])).toEqual(['Open in Studio', '-', 'Stop sharing']);
+  for (const folded of [true, false]) expect(items([], [{ ...online, folded }])).toEqual(['Open in Studio', '-', 'Delete']);
 });
 
 it('shows all of 40 songs on a phone, with the search and the tabs', async () => {
@@ -292,8 +294,8 @@ it('shows all of 40 songs on a phone, with the search and the tabs', async () =>
     await until(() => s.all('li').length).toBe(40);
     expect(names(s)).toHaveLength(40);
     expect(s.find('Search songs and people')).toBeDefined();
-    expect(s.all('nav')[0]!.children.filter((el) => el.matches('button')).map((el) => el.words)).toEqual(['All songs', 'From BandLab']);
-    expect(labels(menu(s, 'More places, 0 deleted songs'))).toEqual(['Deleted songs (0)', 'Voice training']);
+    expect(s.all('nav')[0]!.children.filter((el) => el.matches('button')).map((el) => el.words)).toEqual(['All songs', 'From BandLab', 'Collaborations']);
+    expect(labels(menu(s, 'More places, 0 deleted songs'))).toEqual(['Deleted songs (0)', 'Voice training', 'Mastering', 'Put SawtLab on your home screen']);
     expect(s.get('Sort by: Last changed')).toBeDefined();
     // The row of links has no room for it, so it is on top of the view for these songs, and first in Import.
     const bring = () => s.all('button').filter((b) => b.words === 'Bring my BandLab songs').length;
@@ -397,4 +399,36 @@ it('is as far down as before when a song closes again', async () => {
   expect(list(back).scrollTop).toBe(3675);
   list(back).scrollTop = 0;
   fire(list(back), 'onScroll');
+});
+
+it('the page of a song shows its revisions, what each took, and lets you keep, name and delete them', async () => {
+  const p = song('Mine');
+  await db.save(p, new Map([['x', new Blob(['x'.repeat(2_500_000)])]]));
+  const dialogs = show(DialogHost, {}), menus = show(MenuHost, {});
+  const s = await home();
+  showBand(null);
+  fire(s.all('button').find((b) => attribute(b, 'className') === 'home-open')!, 'onClick');
+  const revisions = () => s.all('ol')[0]!.children.filter((x) => x.matches('li')).map((li) => li.words);
+  const save = async (name: string) => {
+    await until(() => s.text()).toContain('Revisions');
+    fire(s.all('button').find((b) => b.words === 'Save revision')!, 'onClick');
+    await settle();
+    fire(dialogs.all('input')[0]!, 'onChange', { target: { value: name } });
+    fire(dialogs.all('form')[0]!, 'onSubmit', { preventDefault() {} });
+    await settle();
+  };
+  await until(() => s.text()).toContain('None yet');
+  await save('First');
+  await until(revisions).toEqual([expect.stringMatching(/First.*2\.5 MB \(2\.5 MB new sound\)/)]);
+  await wait();
+  await db.save({ ...p, bpm: 91 });
+  refresh();
+  s.close();
+  const again = await home();
+  await until(() => again.text()).toContain('Since the last revision');
+  expect(again.text()).toContain('Tempo 91 BPM');
+  await db.snapshot(p.id, 'Slower');
+  const [slower] = (await db.history(p.id)).revisions;
+  expect([slower!.sound, slower!.song < 100, slower!.changes]).toEqual([0, true, ['Tempo 91 BPM']]);
+  again.close(); dialogs.close(); menus.close();
 });

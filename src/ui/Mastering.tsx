@@ -1,5 +1,6 @@
 /** Tone and loudness of the finished mix, opened from the master strip. */
 import { useState } from 'react';
+import { create } from 'zustand';
 import type { Mastering } from '../model/types.ts';
 import { newMastering } from '../model/ops.ts';
 import { useStudio } from '../model/store.ts';
@@ -7,11 +8,15 @@ import { autoMasteringInput, BANDS, MASTERING_PRESETS, measureReference } from '
 import { letGo } from '../engine/memory.ts';
 import { renderProject } from '../engine/offline.ts';
 import { edit, endGesture, song } from './actions.ts';
-import { Button, Fader, Knob, Select, Switch, Tooltip } from './controls.tsx';
+import { Button, Fader, IconButton, Knob, Switch, Tooltip } from './controls.tsx';
 import { Pop } from './dock/shared.tsx';
 import { chooseFiles } from './files.ts';
 import { formatDb, formatPercent, signed } from './format.ts';
+import { useNotes } from './notes.ts';
+import { showChat } from './online/room.ts';
+import { useOnline } from './online/state.ts';
 import { audio, syncWhole, toast } from './session.ts';
+import { closeSounds, useSounds } from './sounds/state.ts';
 import { messageOf } from './toast.ts';
 
 const OFF = 'off';
@@ -126,7 +131,9 @@ export function MasteringPanel() {
 
   return (
     <div className="mastering">
-      <Select label="Preset" value={value} options={options} onChange={choosePreset} />
+      <div className="dock-tiles mastering-styles" role="group" aria-label="Style">
+        {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} className={o.value === OFF ? 'none' : ''} onClick={() => choosePreset(o.value)}>{o.label}</button>)}
+      </div>
       <p className="dim">{text}</p>
       <div className="mastering-actions">
         <Button icon="wave" disabled={!!busy} onClick={() => void matchFile()}>
@@ -191,5 +198,31 @@ export function MasteringButton() {
       <Pop label="Mastering" on={!!m && !m.bypass}><MasteringPanel /></Pop>
       <span className="dim" title={presetName(m)}>{presetName(m)}</span>
     </div>
+  );
+}
+
+// --- Beside the song ------------------------------------------------------------------------
+
+export const useMasteringSide = create<{ open: boolean }>(() => ({ open: false }));
+const closeSide = () => { if (useMasteringSide.getState().open) useMasteringSide.setState({ open: false }); };
+// One panel at a time beside the song.
+useNotes.subscribe((s) => { if (s.open) closeSide(); });
+useSounds.subscribe((s) => { if (s.open) closeSide(); });
+useOnline.subscribe((s) => { if (s.chat) closeSide(); });
+export function toggleMasteringSide(): void {
+  if (useMasteringSide.getState().open) { closeSide(); return; }
+  useNotes.setState({ open: false });
+  closeSounds();
+  if (useOnline.getState().chat) showChat(false);
+  useMasteringSide.setState({ open: true });
+}
+
+export function MasteringSide() {
+  const open = useMasteringSide((s) => s.open);
+  return open && (
+    <aside className="notes mastering-side" aria-label="Mastering">
+      <header><h2>Mastering</h2><IconButton icon="close" label="Close mastering" onClick={closeSide} /></header>
+      <div className="mastering-body"><p className="dim">The last step: make the whole song loud and balanced.</p><MasteringPanel /></div>
+    </aside>
   );
 }

@@ -8,7 +8,7 @@ import {
 /** The page's frames, run by hand. */
 let frame = (_: number): void => {};
 Object.assign(globalThis, { requestAnimationFrame: (f: typeof frame) => { frame = f; return 1; } });
-const { VoiceDialog } = await import('../src/ui/voice/VoiceDialog.tsx');
+const { VoiceScreen } = await import('../src/ui/voice/VoiceScreen.tsx');
 const { recorder, useInput } = await import('../src/ui/inputs.ts');
 const { player, useTransportState } = await import('../src/ui/session.ts');
 
@@ -153,7 +153,7 @@ describe('the dialog', () => {
   const started = async () => { for (let i = 0; i < 5; i++) await settle(); };
 
   it('asks for the microphone only at Start, and lets go of it when it closes or the tab is left', async () => {
-    const s = show(VoiceDialog, {});
+    const s = show(VoiceScreen, {});
     fire(s.get('Warm-ups'), 'onClick');
     fire(s.get('Breathing'), 'onClick');
     fire(s.get('Start'), 'onClick');
@@ -174,7 +174,7 @@ describe('the dialog', () => {
   });
 
   it('measures a range, keeps it, and forgets it with a way back', async () => {
-    const s = show(VoiceDialog, {});
+    const s = show(VoiceScreen, {});
     fire(s.get('Start'), 'onClick');
     await started();
     let now = 1000;
@@ -195,7 +195,7 @@ describe('the dialog', () => {
   });
 
   it('plays without a microphone, pauses, goes on with the same round, and says how the voice is', async () => {
-    const s = show(VoiceDialog, {});
+    const s = show(VoiceScreen, {});
     fire(s.get('Warm-ups'), 'onClick');
     mic.refuse = true;
     fire(s.get('Start'), 'onClick');
@@ -235,7 +235,7 @@ describe('the dialog', () => {
   });
 
   it('doesn\'t start while something is being recorded, and has arrow keys between its tabs', async () => {
-    const s = show(VoiceDialog, {});
+    const s = show(VoiceScreen, {});
     useTransportState.setState({ recording: true });
     fire(s.get('Start'), 'onClick');
     await started();

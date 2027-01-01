@@ -43,6 +43,8 @@ export const Failed = ({ children }: { children: string }) => (children ? <p cla
 
 /** The two pages next to the studio. In a tab of their own, because a song may be open. */
 export const PrivacyLink = () => <a href="./privacy.html" target="_blank" rel="noreferrer">Privacy</a>;
+/** The licence asks for it: whoever uses a changed version over the internet gets its source. scripts/site.mjs puts it there. */
+export const SourceLink = () => <a href="./sawtlab-source.zip" download>Source code</a>;
 export const TermsLink = () => <a href="./terms.html" target="_blank" rel="noreferrer">Terms</a>;
 
 /** What the server says, in words that help. */

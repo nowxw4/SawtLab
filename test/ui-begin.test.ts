@@ -7,6 +7,7 @@ import type { MenuItem } from '../src/ui/controls.tsx';
 const given = vi.hoisted(() => ({ files: [] as File[] }));
 vi.mock('../src/ui/files.ts', async (load) => ({ ...await load<object>(), chooseFiles: async () => given.files }));
 Object.assign(globalThis, { location: { origin: '', pathname: '' } });
+const { GAP, TRACK_HEIGHT } = await import('../src/ui/timeline/layout.ts');
 const { DialogHost } = await import('../src/ui/dialogs/ask.tsx');
 const { DropHint } = await import('../src/ui/DropHint.tsx');
 const { openNewTrack } = await import('../src/ui/NewTrack.tsx');
@@ -75,7 +76,7 @@ it('takes a file from the field under the last track', async () => {
   await expect.poll(() => opened).toEqual([file]);
   studio().edit('Add track', (p) => ({ ...p, tracks: [newTrack('audio', 'Voice')] }));
   refresh();
-  expect(top()).toBe(empty + 77);
+  expect(top()).toBe(empty + TRACK_HEIGHT + GAP);
 });
 
 it('begins, opens and goes back to songs from the song menu', async () => {

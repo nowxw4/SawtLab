@@ -8,38 +8,35 @@ const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.ur
 const words = (html: string) => html.replace(/<!--[^]*?-->|<style>[^]*?<\/style>|<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const privacy = read('public/privacy.html'), terms = read('public/terms.html'), shell = read('index.html');
 
-it('the privacy page has the numbers and addresses of the code', () => {
-  const door = read('doorman/api/index.ts');
+it('the privacy page says what is stored, and where', () => {
   const text = words(privacy);
-  const of = (test: RegExp) => { const found = test.exec(door); expect(found, `${test}`).not.toBeNull(); return found!.slice(1).map(Number); };
-  const [link] = of(/^const LINK = (\d+) \* MINUTE;/m), [late] = of(/^const LATE = (\d+) \* MINUTE;/m), [named, open] = of(/until: now\(\) \+ \(mail \|\| person \? (\d+) : (\d+)\) \* DAY/);
-  expect(text).toContain("The program doesn't store or log the key, what you search for or what you get.");
-  expect(read('doorman/api/splice.ts')).not.toMatch(/console\.|process\.std|writeFile|node:fs/);
   expect(text).toContain(`stays under Deleted songs for ${KEEP_DAYS} days`);
-  expect(text).toContain(`works for up to ${link} minutes`);
-  expect(text).toContain(`within about the last ${link! + late!} minutes`);
-  expect(text).toContain(`Invitations run out after ${named} days, and links without an address after ${open} days`);
-  const env = Object.fromEntries(read('.env.production').split(/\r?\n/).filter((x) => x.includes('=')).map((x) => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)]));
-  for (const address of [new URL(env.VITE_FIREBASE_DATABASE_URL!).host, new URL(env.VITE_DOORMAN_URL!).host, env.VITE_FIREBASE_AUTH_DOMAIN!]) expect(privacy).toContain(`<code>${address}</code>`);
+  expect(read('src/ui/home/Home.tsx')).toContain('Deleted songs');
+  // Whoever fills these in has to write down who then stores what.
+  const set = read('.env.production').split(/\r?\n/).filter((x) => /^\w+=./.test(x));
+  expect(set).toEqual([]);
+  for (const part of ['Your name, your email address and your songs', 'Cloudflare', 'You stay signed in for 90 days', 'It counts for 15 minutes']) expect(text).toContain(part);
+  expect(read('server/worker.js')).toContain('SIGNED_IN = 90 * DAY, PAUSE = 15 * MINUTE');
 });
 
-it('the pages load nothing from elsewhere, and name one contact in one place', () => {
+it('the pages load nothing from elsewhere, and say where the source is', () => {
   for (const page of [privacy, terms, read('public/404.html')]) {
     expect(page).toContain("default-src 'none'");
     expect(page).not.toMatch(/<script|<img|<iframe|(?:<link rel="(?:stylesheet|icon)" href=|src=)"https?:/);
   }
-  expect(privacy.match(/OpenLabanda\/issues">/g)).toHaveLength(1);
-  expect(terms).not.toContain('/issues');
+  expect(privacy).toContain('id="contact"');
   expect(terms).toContain('./privacy.html#contact');
-  // What they call things is what the studio calls them.
-  const ui = ['Account', 'YourAccount', 'Listen'].map((x) => read(`src/ui/online/${x}.tsx`)).join() + read('src/ui/home/Home.tsx');
-  for (const name of ['Your account', 'Your profile', 'Delete account', 'Report', 'Deleted songs']) { expect(ui).toContain(name); expect(privacy + terms).toContain(name); }
+  for (const from of [terms, read('src/ui/online/bits.tsx')]) expect(from).toContain('./sawtlab-source.zip');
 });
 
-it('the link preview is there, and as large as it says', () => {
-  const png = readFileSync(new URL('../public/preview.png', import.meta.url));
-  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
-  for (const x of ['og:image:width" content="1200"', 'og:image:height" content="630"', 'og:image" content="https://openlabanda.studio/preview.png"', 'rel="canonical" href="https://openlabanda.studio/"']) expect(shell).toContain(x);
+it('the page speaks for SawtLab, and sends nobody to the studio it was made from', () => {
+  expect(shell).not.toMatch(/openlabanda/i);
+  const manifest = JSON.parse(read('public/manifest.webmanifest')) as { name: string; icons: { src: string; sizes: string }[] };
+  expect(manifest.name).toBe('SawtLab');
+  for (const { src, sizes } of manifest.icons) {
+    const png = readFileSync(new URL(`../public/${src}`, import.meta.url));
+    expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(sizes);
+  }
 });
 
 it('a browser that can\'t run the studio is told so', () => {

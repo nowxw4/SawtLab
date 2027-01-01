@@ -18,8 +18,9 @@ type State =
 
 const LABEL = { idle: 'Test', ready: 'Play the clicks', playing: 'Stop', failed: 'Test again', undone: 'Test', done: 'Test again' };
 
-export function LatencyTest({ trackId }: { trackId: Id }) {
-  const [state, setState] = useState<State>({ step: 'idle' });
+/** With `begin` it says what to do at once, and the first press plays the clicks. */
+export function LatencyTest({ trackId, begin = false }: { trackId: Id; begin?: boolean }) {
+  const [state, setState] = useState<State>({ step: begin ? 'ready' : 'idle' });
   const work = useRef<AbortController | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => () => work.current?.abort(), []);
@@ -56,7 +57,7 @@ export function LatencyTest({ trackId }: { trackId: Id }) {
         {state.step === 'ready' && (
           <>
             <p>Hold the microphone near the speaker, or one side of your headphones. You will hear eight clicks.</p>
-            <p>An instrument can't hear them. If you only have one plugged in, connect a microphone to the same input device, or a cable from an output to the input, and choose its channel above. The correction then holds for the whole device.</p>
+            {!begin && <p>An instrument can't hear them. If you only have one plugged in, connect a microphone to the same input device, or a cable from an output to the input, and choose its channel above. The correction then holds for the whole device.</p>}
           </>
         )}
         {state.step === 'playing' && <p>Listening for the clicks. Keep still for seven seconds.</p>}

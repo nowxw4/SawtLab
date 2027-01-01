@@ -16,14 +16,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "site": "node scripts/site.mjs",
+    "site:try": "node scripts/try-site.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run",
     "test:online": "node test/online/run.mjs",
     "exporter:zip": "node exporter/zip.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/jost": "^5.3.1",
-    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource-variable/montserrat": "6.0.2",
     "fflate": "^0.8.4",
     "firebase": "^13.5.1",
     "react": "^19.3.1",

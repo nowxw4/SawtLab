@@ -4,11 +4,11 @@
 .mixer-add { padding: 12px; }
 .strip { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; width: 96px; padding: 9px 6px 6px; border-right: 1px solid var(--line); min-height: fit-content; background: var(--panel); }
 .strip.selected { background: var(--raised); }
-.strip.bus { background: #1c1815; }
+.strip.bus { background: #131517; }
 .strip.master { border-left: 1px solid var(--line); border-right: 0; width: 116px; min-height: 0; overflow: auto; }
 .strip-color { position: absolute; left: 0; right: 0; top: 0; height: 3px; }
 .strip-effects { display: flex; flex-direction: column; width: 100%; max-height: 52px; min-height: 22px; overflow: auto; flex: none; padding: 2px 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; text-align: left; font-size: 12px; }
-button.strip-effects:hover { border-color: #5a5048; }
+button.strip-effects:hover { border-color: #48505a; }
 .strip-effects span { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip-effects .off { color: var(--dim); text-decoration: line-through; }
 .strip-sends { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-height: 64px; overflow: auto; flex: none; }

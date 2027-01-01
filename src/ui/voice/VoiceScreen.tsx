@@ -1,7 +1,6 @@
 /** Voice training: find your range, warm up inside it, and breathe. Listens only between Start and Stop, and keeps no sound. */
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { Button, Dialog, Select, Switch } from '../controls.tsx';
-import { closeDialog, showDialog } from '../dialogs/ask.tsx';
+import { Button, Select, Switch } from '../controls.tsx';
 import { noteName } from '../dock/music.ts';
 import { useFrame } from '../dock/shared.tsx';
 import { listenToInput, playTone } from '../dock/Tuner.tsx';
@@ -15,11 +14,9 @@ import {
 } from './voice.ts';
 import './voice.css';
 
-export const openVoice = (): void => showDialog(<VoiceDialog />);
+const TABS = [{ id: 'range', name: 'Your range', about: 'Your lowest and highest note', Panel: YourRange }, { id: 'warm', name: 'Warm-ups', about: 'Sing along inside your range', Panel: WarmUps }, { id: 'breath', name: 'Breathing', about: 'Calm, long breaths for long lines', Panel: Breathing }] as const;
 
-const TABS = [{ id: 'range', name: 'Your range', Panel: YourRange }, { id: 'warm', name: 'Warm-ups', Panel: WarmUps }, { id: 'breath', name: 'Breathing', Panel: Breathing }] as const;
-
-export function VoiceDialog() {
+export function VoiceScreen() {
   const [tab, setTab] = useState(0);
   const onKeyDown = (e: KeyboardEvent) => {
     const to = { ArrowRight: tab + 1, ArrowLeft: tab - 1, Home: 0, End: -1 }[e.key];
@@ -31,18 +28,19 @@ export function VoiceDialog() {
   };
   const { id, Panel } = TABS[tab]!;
   return (
-    <Dialog title="Voice training" onClose={closeDialog}>
-      <div className="voice">
+    <section className="voice" aria-labelledby="voice-title">
+      <div className="voice-side">
+        <h2 id="voice-title">Voice training</h2>
         <div role="tablist" aria-label="Voice training" className="voice-tabs" onKeyDown={onKeyDown}>
           {TABS.map((t, i) => (
-            <button key={t.id} id={`voice-tab-${t.id}`} type="button" role="tab" aria-selected={i === tab} aria-controls="voice-panel" tabIndex={i === tab ? 0 : -1} onClick={() => setTab(i)}>{t.name}</button>
+            <button key={t.id} id={`voice-tab-${t.id}`} type="button" role="tab" aria-selected={i === tab} aria-controls="voice-panel" tabIndex={i === tab ? 0 : -1} onClick={() => setTab(i)}><b>{t.name}</b><small>{t.about}</small></button>
           ))}
         </div>
-        {/* A tab that is left goes away, and lets go of the microphone with it. */}
-        <div id="voice-panel" role="tabpanel" aria-labelledby={`voice-tab-${id}`} className="voice-panel"><Panel key={id} /></div>
         <p className="dim">The microphone is asked for only when you press Start, and nothing is recorded or sent.</p>
       </div>
-    </Dialog>
+      {/* A tab that is left goes away, and lets go of the microphone with it. */}
+      <div id="voice-panel" role="tabpanel" aria-labelledby={`voice-tab-${id}`} className="voice-panel"><Panel key={id} /></div>
+    </section>
   );
 }
 

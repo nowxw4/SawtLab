@@ -22,7 +22,7 @@
 .dock-picker-row { display: flex; align-items: center; border-radius: 4px; }
 .dock-picker-row > button:first-child { flex: 1; height: 26px; padding: 0 8px; background: none; border: 0; border-radius: 4px; text-align: left; }
 .dock-picker-row:hover { background: var(--raised); }
-.dock-picker-row.on { background: #3a332d; box-shadow: inset 3px 0 0 var(--lamp); }
+.dock-picker-row.on { background: #2a2f34; box-shadow: inset 3px 0 0 var(--lamp); }
 .dock-picker-row.on > button:first-child { font-weight: 600; }
 
 .dock-instrument { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -36,19 +36,19 @@
 .dock-keyboard { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px 8px; }
 .dock-keys { position: relative; flex: 1; height: 76px; touch-action: none; user-select: none; }
 .dock-keys button { position: absolute; top: 0; padding: 0 0 3px; border: 1px solid var(--bg); border-radius: 0 0 4px 4px; display: flex; align-items: flex-end; justify-content: center; font-size: 11px; cursor: pointer; }
-.dock-keys .white { height: 100%; background: #d8cebd; color: #574d45; }
-.dock-keys .black { height: 60%; z-index: 1; background: #14110f; }
+.dock-keys .white { height: 100%; background: #c2cad3; color: #454d57; }
+.dock-keys .black { height: 60%; z-index: 1; background: #0f1114; }
 .dock-keys button.dock-lit { background: var(--lamp); color: var(--ink); }
 .dock-keys button:focus-visible { z-index: 2; outline-offset: -3px; }
 
 .dock-pads { flex: none; display: grid; grid-template-columns: repeat(4, 76px); grid-auto-rows: 40px; align-content: start; gap: 4px; user-select: none; }
-.dock-pads button { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 3px 6px; background: #3a332d; border: 1px solid #4f463e; border-radius: 4px; text-align: left; touch-action: none; }
+.dock-pads button { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 3px 6px; background: #2a2f34; border: 1px solid #3a4147; border-radius: 4px; text-align: left; touch-action: none; }
 .dock-pads button span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
 .dock-pads button small { font-size: 11px; color: var(--dim); line-height: 1.1; }
 .dock-pads button.dock-lit small { color: var(--ink); }
 .dock-pads button.empty { background: none; border-style: dashed; }
 .dock-pads button.selected { border-color: var(--lamp); box-shadow: 0 0 0 1px var(--lamp); }
-.dock-pads button.over { background: #574e46; }
+.dock-pads button.over { background: #3d444b; }
 
 .dock-sampler { flex: 1; min-height: 0; display: flex; }
 .dock-sampler > .dock-pads { padding: 4px 8px 8px 12px; overflow: auto; }
@@ -57,25 +57,46 @@
 .dock-pad-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
 .dock-sampler-all { flex: none; padding: 8px 12px; border-top: 1px solid var(--line); }
 
-.dock-tuning { height: 100%; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 16px 32px; padding: 16px; overflow: auto; }
-.dock-tuning > section { max-width: min(300px, 100%); }
-.dock-tuning p { margin: 0; }
-.dock-characters { width: 300px; }
+/* One card: a line on top, the three parts, and a drawer below them. */
+.dock-tuning { display: flex; flex-direction: column; height: 100%; }
+.dock-tuning p { margin: 0; font-size: 12px; }
+.dock-tuning > header { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 14px 4px; }
+.dock-tuning > header .ctl-switch { justify-self: start; }
+.dock-tuning > header h3 { font-size: 15px; }
+.tune-actions { justify-self: end; display: flex; gap: 8px; }
+.tune-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 300px) auto minmax(0, 270px); justify-content: space-evenly; align-items: start; gap: 12px 20px; padding: 4px 16px 10px; overflow: auto; }
+.tune-body > section { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.tune-body .ctl-field { width: 100%; }
+.tune-key { display: grid; grid-template-columns: 76px 1fr; gap: 8px; width: 100%; }
+.dock-tuning.off :is(.tune-dial, .tune-said, .dock-tiles, .tune-keys) { opacity: .5; }
+
+.tune-strength { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.tune-dial { position: relative; width: 216px; height: 200px; overflow: hidden; }
+.tune-dial > svg { position: absolute; left: 0; top: 0; width: 216px; height: 216px; fill: #353c43; pointer-events: none; }
+.tune-dial > svg .on { fill: var(--accent); }
+.tune-dial > .ctl-knob { position: absolute; left: 21px; top: 21px; }
+.tune-said { color: var(--dim); white-space: nowrap; }
+.tune-said strong { color: var(--text); font-size: 15px; margin-right: 4px; }
+
+.tune-keys { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px 0; width: 100%; max-width: 270px; }
+.tune-keys button { aspect-ratio: 1; margin: 0 2.5px; padding: 0; background: none; border: 1px solid var(--line); border-radius: 7px; color: var(--dim); font-size: 11px; font-weight: 500; }
+.tune-keys button:hover:not(:disabled) { color: var(--text); }
+.tune-keys button[aria-pressed='true'] { background: var(--raised); border-color: #98a1ab; color: var(--text); font-weight: 600; }
+.tune-keys button.root { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+/* The note that is being sung. One that isn't allowed only gets the ring, because the voice is pulled away from it. */
+.tune-keys button[data-sung] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--accent); color: var(--text); opacity: 1; }
+.tune-keys button[data-sung]:is([aria-pressed='true'], .root) { background: #fff; color: var(--ink); }
+
+.tune-drawer { flex: none; display: grid; grid-template-columns: 1fr 1fr; max-height: 62%; overflow: auto; border-top: 1px solid var(--line); }
+.tune-drawer > section { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 6px 16px; padding: 8px 16px; min-width: 0; }
+.tune-drawer > section + section { border-left: 1px solid var(--line); }
+.tune-drawer > section > p { flex-basis: 100%; }
+.tune-drawer .ctl-fader { flex: none; width: 150px; }
 .dock-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
 .dock-tiles button { min-height: 44px; padding: 4px 6px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; color: var(--text); line-height: 1.15; }
-.dock-tiles button:hover { background: #3a332d; }
+.dock-tiles button:hover { background: #2a2f34; }
 .dock-tiles button[aria-pressed='true'] { border-color: var(--lamp); box-shadow: inset 0 -2px 0 var(--lamp); font-weight: 600; }
 .dock-tiles .none { grid-column: 1 / -1; min-height: 30px; }
-.dock-strength > .ctl-knob:first-child { width: auto; }
-.dock-tuning > .dock-strength { align-items: center; width: 260px; text-align: center; }
-.dock-scale { position: relative; display: flex; height: 92px; width: 266px; }
-.dock-scale button { display: flex; align-items: flex-end; justify-content: center; padding: 0 0 4px; border: 1px solid var(--bg); border-radius: 0 0 4px 4px; font-size: 12px; }
-.dock-scale .white { flex: 1; background: #6b6057; color: var(--ink); }
-.dock-scale .black { position: relative; z-index: 1; width: 26px; height: 58px; margin: 0 -13px; background: #14110f; color: var(--dim); }
-.dock-scale button[aria-pressed='true'] { background: var(--lamp); color: var(--ink); font-weight: 600; }
-.dock-scale button.root { box-shadow: inset 0 3px 0 var(--ink); text-decoration: underline; }
-.dock-scale button:focus-visible { z-index: 2; outline-offset: -3px; }
-
 @media (max-width: 899px) {
   /* No room for a second column: the families become one row that moves sideways. */
   .dock-picker { width: 220px; }

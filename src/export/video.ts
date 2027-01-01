@@ -71,7 +71,7 @@ async function painter(buffer: AudioBuffer, { title, cover, shape }: Look): Prom
     top += side + gap;
   }
 
-  const font = (size: number) => `500 ${size}px 'Jost Variable', system-ui, sans-serif`;
+  const font = (size: number) => `500 ${size}px 'Montserrat Variable', system-ui, sans-serif`;
   // Without it another font does.
   await document.fonts.load(font(line), title).catch(console.error);
   const room = width - 160;

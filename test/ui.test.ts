@@ -117,8 +117,8 @@ describe('timeline layout', () => {
     expect(at(202, 40)).toBe('left');
     expect(at(398, 40)).toBe('right');
     expect(at(205, 20)).toBe('fadeIn');
-    expect(at(395, 65)).toBe('loop');
-    expect(at(395, 65, false)).toBe('right');
+    expect(at(395, TRACK_HEIGHT - 7)).toBe('loop');
+    expect(at(395, TRACK_HEIGHT - 7, false)).toBe('right');
     expect(at(150, 40)).toBeUndefined();
   });
   it('gathers what a marquee touches, from any corner', () => {

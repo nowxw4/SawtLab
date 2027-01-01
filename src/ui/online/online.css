@@ -61,7 +61,7 @@ html:not([data-size='phone']) .studio:has(> .chat) {
 .chat li.mine { justify-content: flex-end; }
 .chat li.mine > div { align-items: flex-end; }
 .chat li p { padding: 6px 10px; border-radius: 8px; background: var(--raised); white-space: pre-wrap; overflow-wrap: anywhere; }
-.chat li.mine p { background: #40385a; }
+.chat li.mine p { background: #1d4470; }
 .chat small { color: var(--dim); font-size: 12px; }
 .chat .chat-line { display: block; margin: 14px 0; color: var(--dim); font-size: 13px; text-align: center; }
 .chat-time { padding: 0; background: none; border: 0; color: var(--lamp); font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: 2px; }

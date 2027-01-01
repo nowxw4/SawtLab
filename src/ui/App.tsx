@@ -6,11 +6,12 @@ import { Button, Dialog, MenuHost, OnTop, Progress, topDialog } from './controls
 import { closeDialog, DialogHost, showDialog } from './dialogs/ask.tsx';
 import { askStems, openReport } from './dialogs/ImportDialogs.tsx';
 import { ShortcutsDialog } from './dialogs/ShortcutsDialog.tsx';
-import { BottomBar, DockFrame } from './DockFrame.tsx';
+import { DockFrame } from './DockFrame.tsx';
 import { DropHint } from './DropHint.tsx';
 import { DropPreview, dropPlace, filesOver, preview } from './DropPreview.tsx';
 import { openAddress, watchAddress } from './home/address.ts';
 import { Home } from './home/Home.tsx';
+import { beforeFirst, watchCloud } from './home/cloud.ts';
 import { watchExact } from './exact-watch.ts';
 import { canOpen, type DropPlace, droppedFiles, receiveSong, takeFiles } from './files.ts';
 import { LIBRARY_READY, receiveSongs, resumeBandlab } from './library.tsx';
@@ -19,7 +20,10 @@ import { watchMatches } from './match-watch.ts';
 import { watchOverload } from './overload-watch.ts';
 import { watchRest } from './rest-watch.ts';
 import { toggleMapping, useMapping, watchController } from './midi-input.ts';
-import { openNewTrack } from './NewTrack.tsx';
+import { offerDelayTest } from './dialogs/DelayDialog.tsx';
+import { afterTake } from './recording.ts';
+import { askNewTrack, openNewTrack } from './NewTrack.tsx';
+import { MasteringSide } from './Mastering.tsx';
 import { NotesPanel } from './NotesPanel.tsx';
 import { toggleNotes, useNotes } from './notes.ts';
 import { ChatPanel, openChat } from './online/Chat.tsx';
@@ -48,6 +52,7 @@ import { watchRetakes } from './phone/retake.ts';
 import './app.css';
 import './dialogs/dialogs.css';
 import './phone/phone.css';
+import './sawtlab.css';
 
 const MidiMapping = lazy(() => import('./MidiMapping.tsx'));
 const LooperPanel = lazy(() => import('./looper/LooperPanel.tsx'));
@@ -105,10 +110,13 @@ export function App() {
   const looper = useLooper((s) => s.open);
   const [ready, setReady] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // On a large window the studio starts with its tools in view.
+  useEffect(() => { if (screen === 'studio' && useView.getState().size === 'wide') useView.setState({ dockOpen: true, dockTab: 'effects' }); }, [screen]);
   useEffect(() => {
     openers.shortcuts = () => showDialog(<ShortcutsDialog />);
     openers.nameVersion = nameVersion;
-    openers.addTrack = openNewTrack;
+    openers.addTrack = askNewTrack;
+    afterTake.run = offerDelayTest;
     beginning.ask = openNewTrack;
     const onKey = (e: KeyboardEvent) => { if (useApp.getState().screen === 'studio') handleKey(e); };
     window.addEventListener('keydown', onKey);
@@ -118,7 +126,7 @@ export function App() {
     for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, coverKey, true);
     document.addEventListener('mousedown', keepFocus);
     // Before a song opens: it may be one that is also online.
-    const off = [watchAndroid(closeTopmost, resumeBandlab), watchOnline(), watchLeaving(), watchExact(), watchMix(), watchRest(), watchMatches(), watchOverload(), watchSound(), watchKeyboard(), watchRetakes(), watchUpdates(), watchAddress()];
+    const off = [watchAndroid(closeTopmost, resumeBandlab), watchOnline(), watchLeaving(), watchExact(), watchMix(), watchRest(), watchMatches(), watchOverload(), watchSound(), watchKeyboard(), watchRetakes(), watchUpdates(), watchAddress(), watchCloud()];
     void watchController().catch(toastError);
     const many = LIBRARY_READY && location.hash === '#receive-library';
     if (many || location.hash === '#receive') {
@@ -129,7 +137,7 @@ export function App() {
         void (many ? receiveSongs() : receiveSong(openReport));
         setReady(true);
       });
-    } else openAddress().catch(toastError).finally(() => setReady(true));
+    } else Promise.all([openAddress(), beforeFirst()]).catch(toastError).finally(() => setReady(true));
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keydown', saveKey, true);
@@ -161,10 +169,11 @@ export function App() {
           <DockFrame />
           {looper && <Suspense fallback={null}><LooperPanel /></Suspense>}
           <NotesPanel />
+          {!phone && <MasteringSide />}
           <ChatPanel />
           {sounds && <Suspense fallback={null}><SoundsPanel placeOf={dropPlace} /></Suspense>}
           {mapping && <Suspense fallback={null}><MidiMapping /></Suspense>}
-          {phone ? <TransportBar /> : <BottomBar />}
+          {phone && <TransportBar />}
           <DropPreview />
         </div>
       ))}

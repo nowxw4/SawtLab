@@ -14,7 +14,7 @@ vi.mock('../src/ui/dock/shared.tsx', async (load) => ({
   ...await load<object>(), Pop: ({ children }: { children: unknown }) => (typeof children === 'function' ? children(() => {}) : children),
 }));
 const { audio } = await import('../src/ui/session.ts');
-const { VocalTuning } = await import('../src/ui/dock/VocalTuning.tsx');
+const { useTuneDrawer, VocalTuning } = await import('../src/ui/dock/VocalTuning.tsx');
 const { PresetPop } = await import('../src/ui/dock/PresetPop.tsx');
 const { presets } = await import('../src/ui/dock/presets.ts');
 
@@ -29,15 +29,17 @@ beforeAll(() => {
   audio.put('nothing', buffer(new Float32Array(44100)));
 });
 afterEach(closeAll);
+const category = (ui: ReturnType<typeof show>, value: string) => fire(ui.get('Category'), 'onChange', { target: { value, matches: () => false, blur() {} }, currentTarget: { value } });
 const open = (autoPitch: AutoPitch | null = null, asset = 'tune') => {
   studio().open({ ...newProject(), tracks: [{ ...newTrack('audio', 'Voice'), autoPitch, regions: [{ ...newAudioRegion(asset, 0, asset === 'tune' ? 5 : 1, 'Take') }] }] });
+  useTuneDrawer.setState({ open: true });
   return show(() => VocalTuning({ track: useStudio((s) => s.project.tracks[0])! }), {});
 };
 
 test('a character is one undo step, keeps the key, and None brings back what was there', () => {
   const mine = { ...plain, tonic: 7, strength: 0.4 };
   const ui = open(mine), first = characters.find((c) => c.group === 'Together')!;
-  fire(ui.get('Together'), 'onClick');
+  category(ui, 'Together');
   fire(ui.get(first.name), 'onClick');
   expect(tuning()).toMatchObject({ ...mine, ...first.settings, character: first.id });
   expect(attribute(ui.get(first.name), 'aria-pressed')).toBe(true);
@@ -85,7 +87,7 @@ test('None leaves tuning off that was off', () => {
 
 test('harmonies without a key sound right away and look for the key by themselves, also when the panel closes', async () => {
   const ui = open(null);
-  fire(ui.get('Together'), 'onClick');
+  category(ui, 'Together');
   fire(ui.get('Upstairs'), 'onClick');
   expect(tuning()).toMatchObject({ character: 'upstairs', scale: { length: 12 } });
   expect(ui.text()).toContain('Listening');
@@ -99,7 +101,7 @@ test('it does not listen by itself with a key, and changes nothing when the harm
   const start = (autoPitch: AutoPitch | null, key: string | null, asset = 'tune') => {
     const ui = open(autoPitch, asset);
     if (key) { studio().edit('Key', (p) => ({ ...p, key })); refresh(); }
-    fire(ui.get('Together'), 'onClick');
+    category(ui, 'Together');
     fire(ui.get('Upstairs'), 'onClick');
     return ui;
   };

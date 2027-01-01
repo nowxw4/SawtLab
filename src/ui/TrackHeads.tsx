@@ -43,6 +43,7 @@ import type { Row, TrackRow } from './timeline/layout.ts';
 import { rowsHeight } from './timeline/layout.ts';
 import { TakeHeads } from './timeline/TakeLanes.tsx';
 import { useRows } from './timeline/Timeline.tsx';
+import { partsWithTakes, toggleTrackTakes } from './takes-view.ts';
 import { showLooper } from './looper/state.ts';
 import { showSounds } from './sounds/state.ts';
 import { scrollAlong, toggleFold } from './view.ts';
@@ -68,18 +69,18 @@ function addAudio(name?: string, rig?: Chain): void {
   if (useView.getState().size === 'phone') showDock('track'); else showDock(rig ? 'effects' : 'sound');
 }
 
-/** Everything the New track dialog offers. */
-export const addTrackMenu = (): { label: string; icon: IconName; about: string; run(): void }[] => [
-  { label: 'Voice or audio', icon: 'mic', about: 'Record with a microphone', run: () => addAudio() },
-  { label: 'Drum machine', icon: 'drums', about: 'Start with a ready-made pattern or an empty one', run: () => { createDrums(); showDock('clip'); } },
-  { label: 'Guitar', icon: 'effects', about: 'Plug in: an amp and a cabinet are ready', run: () => addAudio('Guitar', guitarRig) },
-  { label: 'Instrument', icon: 'keys', about: 'Play or draw notes for piano, synths, strings and more', run: () => { createTrack('instrument'); showDock('sound'); } },
-  { label: 'Sampler', icon: 'wave', about: 'Play your own sounds on 16 pads', run: () => { createDrums('Sampler', { id: 'sampler', params: defaultInstrumentParams(sampler), pads: [] }); showDock('sound'); } },
-  { label: 'Bass', icon: 'effects', about: 'Plug in: a bass amp and cabinet are ready', run: () => addAudio('Bass', bassRig) },
+/** Everything New track offers. Kinds of tracks have a color; `notes` marks those that play notes instead of sound. */
+export const addTrackMenu = (): { label: string; icon: IconName; about: string; color?: string; notes?: boolean; run(): void }[] => [
+  { label: 'Voice or audio', icon: 'mic', color: '#f12b18', about: 'Record with Correct Tune and effects', run: () => addAudio() },
+  { label: 'Instrument', icon: 'keys', color: '#03c37d', notes: true, about: 'Piano, synths, strings and more', run: () => { createTrack('instrument'); showDock('sound'); } },
+  { label: 'Drum machine', icon: 'drums', color: '#ffaf14', notes: true, about: 'Tap in a beat, or start from a pattern', run: () => { createDrums(); showDock('clip'); } },
+  { label: 'Sampler', icon: 'wave', color: '#b400ff', notes: true, about: 'Play your own sounds on 16 pads', run: () => { createDrums('Sampler', { id: 'sampler', params: defaultInstrumentParams(sampler), pads: [] }); showDock('sound'); } },
+  { label: 'Guitar', icon: 'guitar', color: '#00c6d1', about: 'Plug in, with an amp ready', run: () => addAudio('Guitar', guitarRig) },
+  { label: 'Bass', icon: 'guitar', color: '#3093f6', about: 'Plug in, with a bass amp ready', run: () => addAudio('Bass', bassRig) },
   { label: 'Import a file', icon: 'folder', about: 'Audio, video, MIDI or a whole song', run: () => void chooseFiles().then((files) => takeFiles(files, askStems, openReport)) },
   // What is chosen there makes its own track.
-  { label: 'Sounds', icon: 'note', about: 'Begin with a ready-made loop or a single sound', run: showSounds },
-  { label: 'Looper', icon: 'loop', about: 'Start and stop loops in time, and record what you play', run: showLooper },
+  { label: 'Sounds', icon: 'note', about: 'Ready-made loops and single sounds', run: showSounds },
+  { label: 'Looper', icon: 'loop', about: 'Start and stop loops in time', run: showLooper },
 ];
 
 /** A name that turns into a field on double-click. */
@@ -100,7 +101,7 @@ function Name({ value, label, onChange }: { value: string; label: string; onChan
 export function LetterButton({ letter, label, on, onClick, midi, shortcut }: { letter: string; label: string; on: boolean; onClick(): void; midi?: string; shortcut?: string }) {
   return (
     <Tooltip text={label} shortcut={shortcut}>
-      <button type="button" className={`head-letter${on ? ' on' : ''}`} data-midi={midi} aria-label={label} aria-pressed={on} onClick={onClick}>{letter}</button>
+      <button type="button" className={`head-letter ${letter === 'S' ? 'solo' : 'mute'}${on ? ' on' : ''}`} data-midi={midi} aria-label={label} aria-pressed={on} onClick={onClick}>{letter}</button>
     </Tooltip>
   );
 }
@@ -108,6 +109,7 @@ export function LetterButton({ letter, label, on, onClick, midi, shortcut }: { l
 export function trackMenu(t: Track): MenuItem[] {
   const { groups, tracks } = song();
   const index = tracks.findIndex((x) => x.id === t.id);
+  const folded = useView.getState().folded.has(t.id);
   return [
     { label: 'Rename', icon: 'pencil', run: () => askText({ title: 'Rename track', label: 'Name', value: t.name, action: 'Rename', done: (name) => changeTrack('Rename track', t.id, { name }) }) },
     { label: 'Duplicate', icon: 'copy', shortcut: 'Shift+D', run: () => copyTrack(t.id) },
@@ -119,6 +121,7 @@ export function trackMenu(t: Track): MenuItem[] {
       label: 'Freeze', icon: 'snowflake', about: aboutFreezing(t),
       disabled: !canFreeze(t), run: () => run(freezeTrack(t.id)),
     },
+    ...(useView.getState().size !== 'phone' ? [{ label: folded ? 'Show in full' : 'Show in one line', icon: folded ? 'chevron' as const : 'chevronRight' as const, run: () => toggleFold(song().id, t.id) }] : []),
     { label: 'Arm automation', icon: 'automation', shortcut: 'Shift+A', run: () => toggleAutomationArm(t.id) },
     ...(t.kind === 'audio' ? [{ label: 'Recording input', icon: 'mic' as const, run: () => showDialog(<InputDialog trackId={t.id} />) }]
       : [{ label: `Keyboard: ${keyboardLabel(t.id)}`, icon: 'keys' as const, run: () => showDialog(<KeyboardDialog trackId={t.id} />) },
@@ -224,7 +227,8 @@ const TrackHead = memo(({ row, dragging }: { row: TrackRow; dragging: Dragging }
   const writes = useView((s) => s.armedAutomation.has(t.id));
   // With a lane in charge, the fader would move without being heard.
   const led = (key: string) => !!t.automation[key]?.length && !writes;
-  const folded = useView((s) => s.folded.has(t.id));
+  const parts = useStudio((s) => partsWithTakes(s.project, t));
+  const open = row.takes > 0;
   // Tracks that were made lower show one line as well.
   const small = row.clipHeight < 60;
   const armButton = <IconButton small icon="record" rec data-midi={`track/${t.id}/arm`} label={armed ? 'Disarm recording' : 'Arm for recording'} on={armed} onClick={(e) => void arm(t, e.ctrlKey || e.metaKey || undefined)} {...press} />;
@@ -237,14 +241,16 @@ const TrackHead = memo(({ row, dragging }: { row: TrackRow; dragging: Dragging }
       <div className="head-side"><Grip id={t.id} dragging={dragging} /></div>
       <div className="head-main" style={{ height: row.clipHeight }}>
         <div className="head-row">
+          {parts > 0 && <IconButton small icon={open ? 'chevron' : 'chevronRight'} className={`head-open${open ? ' on' : ''}`} label={open ? `Close the takes of ${t.name}` : `Open the takes of ${t.name}`} aria-expanded={open} onClick={() => toggleTrackTakes(t.id)} />}
           <Icon name={KIND_ICON[t.kind]} className="head-kind" />
-          <span className="head-number num" aria-hidden="true">{String(row.index + 1).padStart(2, '0')}</span>
+          {!small && <span className="head-number num" aria-hidden="true">{String(row.index + 1).padStart(2, '0')}</span>}
           <Name value={t.name} label="Track name" onChange={(name) => changeTrack('Rename track', t.id, { name })} />
           {small && armed && armButton}
-          <Tooltip text="More"><Menu label={`More for ${t.name}`} items={() => trackMenu(t)} className="ctl-icon small"><Icon name="more" /></Menu></Tooltip>
-          <LetterButton letter="M" label="Mute" shortcut="Shift+M" midi={`track/${t.id}/mute`} on={t.muted} onClick={() => toggleMute(t.id)} />
-          <LetterButton letter="S" label="Solo" shortcut="Shift+S" midi={`track/${t.id}/solo`} on={t.solo} onClick={() => toggleSolo(t.id)} />
-          <IconButton small icon={folded ? 'chevronRight' : 'chevron'} label={folded ? `Unfold ${t.name}` : `Fold ${t.name}`} aria-expanded={!folded} onClick={() => toggleFold(song().id, t.id)} />
+          <div className="head-ms">
+            <LetterButton letter="M" label="Mute" shortcut="Shift+M" midi={`track/${t.id}/mute`} on={t.muted} onClick={() => toggleMute(t.id)} />
+            <LetterButton letter="S" label="Solo" shortcut="Shift+S" midi={`track/${t.id}/solo`} on={t.solo} onClick={() => toggleSolo(t.id)} />
+          </div>
+          <Tooltip text="Rename, move, copy, color, delete"><Menu label={`More for ${t.name}`} items={() => trackMenu(t)} className="ctl-icon head-more"><Icon name="more" /></Menu></Tooltip>
         </div>
         {!small && (
           <>
@@ -259,7 +265,7 @@ const TrackHead = memo(({ row, dragging }: { row: TrackRow; dragging: Dragging }
                 midi={`track/${t.id}/volume`} label={`Volume of ${t.name}`} value={t.volume} min={0} max={2} defaultValue={1} curve="gain" format={formatDb} showValue
                 disabled={led(lane.volume)} onChange={(v) => setVolume(t.id, v)} onCommit={endGesture}
               />
-              <Knob bare size={22} midi={`track/${t.id}/pan`} label={`Pan of ${t.name}`} value={t.pan} min={-1} max={1} defaultValue={0} format={formatPan} disabled={led(lane.pan)} onChange={(v) => setPan(t.id, v)} onCommit={endGesture} />
+              <Knob bare size={32} midi={`track/${t.id}/pan`} label={`Pan of ${t.name}`} value={t.pan} min={-1} max={1} defaultValue={0} format={formatPan} disabled={led(lane.pan)} onChange={(v) => setPan(t.id, v)} onCommit={endGesture} />
             </div>
           </>
         )}
@@ -305,8 +311,10 @@ export function GroupHead({ row }: { row: Extract<Row, { type: 'group' }> }) {
       <div className="head-color" style={{ background: group.color }} />
       <IconButton small icon={group.collapsed ? 'chevronRight' : 'chevron'} label={group.collapsed ? 'Show tracks' : 'Hide tracks'} aria-expanded={!group.collapsed} onClick={() => change(group.collapsed ? 'Show group' : 'Hide group', { collapsed: !group.collapsed })} />
       <Name value={group.name} label="Group name" onChange={(name) => change('Rename group', { name })} />
-      <LetterButton letter="M" label="Mute group" on={muted} onClick={() => all(muted ? 'Unmute group' : 'Mute group', { muted: !muted })} />
-      <LetterButton letter="S" label="Solo group" on={solo} onClick={() => all(solo ? 'Unsolo group' : 'Solo group', { solo: !solo })} />
+      <div className="head-ms">
+        <LetterButton letter="M" label="Mute group" on={muted} onClick={() => all(muted ? 'Unmute group' : 'Mute group', { muted: !muted })} />
+        <LetterButton letter="S" label="Solo group" on={solo} onClick={() => all(solo ? 'Unsolo group' : 'Solo group', { solo: !solo })} />
+      </div>
       <Fader
         label={`Volume of group ${group.name}`} value={groupVolume(tracks)} min={0} max={2} defaultValue={1} curve="gain" format={formatDb}
         onChange={(v) => edit('Change group volume', (p) => setGroupVolume(p, group.id, gestureBase(key).tracks.filter((t) => t.groupId === group.id), v), key)}

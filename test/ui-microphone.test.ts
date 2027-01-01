@@ -208,13 +208,13 @@ it('leaves the channel of the other tracks alone when one gets another', async (
 
 it('records on the chosen track when only Record had armed another, and on one armed by hand', async () => {
   pretend();
-  const { NewTrackDialog } = await import('../src/ui/NewTrack.tsx');
+  const { NewTrackList } = await import('../src/ui/NewTrack.tsx');
   const { monitoringOf, setMonitoring } = await import('../src/ui/inputs.ts');
   const armed = () => ui.recording.useInput.getState().armed;
   const take = async () => { clock = 10; await ui.recording.toggleRecording(); clock = 15; await ui.recording.toggleRecording(); };
   const clips = () => studio().project.tracks.map((t) => t.regions.length);
-  /** Voice or audio is the first button of the dialog. */
-  const addVoice = () => (NewTrackDialog() as any).props.children.props.children[0].props.onClick();
+  /** Voice or audio is the first button of the list. */
+  const addVoice = () => (NewTrackList({ close() {} }) as any).props.children[0].props.onClick();
   const [had] = [clips()];
   studio().selectTrack(track(1).id);
   await take();

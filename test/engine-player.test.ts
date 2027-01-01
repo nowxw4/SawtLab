@@ -32,7 +32,7 @@ describe('transport', () => {
     expect(player.playing).toBe(true);
     expect(player.position).toBeGreaterThan(1.1);
     expect(player.position).toBeLessThan(1.7);
-    expect(player.level('t')).toEqual({ peak: 0.5, rms: expect.closeTo(0.5, 2) });
+    expect(player.level('t')).toEqual({ peak: 0.5, rms: expect.closeTo(0.5, 2), sides: [expect.closeTo(0.5, 2), expect.closeTo(0.5, 2)] });
     expect(player.level('master').peak).toBe(0.5);
     player.seek(5);
     expect(player.position).toBe(5);

@@ -75,7 +75,7 @@ describe('sound', () => {
   });
   test('vocal tuning', () => {
     const html = show('SoundTab', { track: newTrack('audio', 'Voice') });
-    expect(html).toContain('Use the song');
+    expect(html).toContain('Find the key');
     expect(html).toContain('Notes to tune to');
   });
 });

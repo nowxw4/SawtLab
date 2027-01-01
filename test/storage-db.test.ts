@@ -322,7 +322,7 @@ describe('the user\'s own sounds', () => {
     fake.version = 4;
     fake.stores.get('assets')!.set('x', new Blob(['x']));
     await db.saveSound(own('1', 1));
-    expect([await ids(), stored(), fake.version]).toEqual([['1'], ['x'], 5]);
+    expect([await ids(), stored(), fake.version]).toEqual([['1'], ['x'], 6]);
   });
 });
 
